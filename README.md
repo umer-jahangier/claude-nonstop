@@ -184,6 +184,8 @@ Installed the desktop app later? Run `claude-nonstop desktop`, or click **Set Up
 
 The desktop app hides its own connector directory and Add button when it runs on the gateway, so claude-nonstop brings connectors back, and does the hard part for you.
 
+<img alt="Connectors on the claude-nonstop page: GitHub, n8n and Notion connected with Change Account and Test buttons, Vercel waiting for its sign-in with Connect." src="docs/img/connectors-dark.jpg" width="800">
+
 **Browse Connectors…** on the page's **Apps** tab lists almost 600 connectors: the most used first, then every connector from [Anthropic's directory](https://claude.com/connectors) that works outside Claude.ai, re-checked with each release. Search matches every word you type, in the name, maker, description or address (try `ghl`). Tick the ones you want and add them in one go.
 
 | Connector | How it connects |
