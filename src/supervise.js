@@ -54,6 +54,10 @@ async function hook() {
       session: data.session_id || null,
       error: data.error || null,
       message: [data.last_assistant_message, data.error_details].filter(Boolean).join(' · '),
+      // What the session runs with now, which may differ from its start flags: a mode
+      // changed with Shift+Tab, and (read from the transcript) a model changed with /model.
+      mode: data.permission_mode || null,
+      transcript: data.transcript_path || null,
       at: Date.now(),
     };
     fs.appendFileSync(file, `${JSON.stringify(entry)}\n`);
@@ -111,8 +115,15 @@ function parseArgs(args) {
 
 // The arguments that reopen this session's conversation, and ask Claude to carry on unless
 // `prompt` is null (the turn had finished, so there's nothing to carry on with).
-function resumeArgs(args, session, prompt = CONTINUE_PROMPT) {
-  const kept = parseArgs(args).flags.filter((f) => !CONVERSATION_FLAGS.has(f.name)).flatMap((f) => f.group);
+// `keep` carries the session's model and permission mode as they were when it stopped, so
+// the conversation reopens on the next line exactly as you left it, not on that account's
+// defaults.
+const MODES = new Set(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions', 'dontAsk']);
+function resumeArgs(args, session, prompt = CONTINUE_PROMPT, keep = {}) {
+  const replaced = new Set([...(keep.model ? ['--model'] : []), ...(keep.mode && MODES.has(keep.mode) ? ['--permission-mode'] : [])]);
+  const kept = parseArgs(args).flags.filter((f) => !CONVERSATION_FLAGS.has(f.name) && !replaced.has(f.name)).flatMap((f) => f.group);
+  if (keep.model) kept.push('--model', keep.model);
+  if (keep.mode && MODES.has(keep.mode)) kept.push('--permission-mode', keep.mode);
   return [...kept, '--resume', session, ...(prompt ? [prompt] : [])];
 }
 
@@ -235,6 +246,28 @@ function eventsReader(file) {
   };
 }
 
+// The model the conversation's last answer came from, read from the end of its transcript.
+function transcriptModel(file) {
+  try {
+    const size = fs.statSync(file).size;
+    const len = Math.min(size, 512 * 1024);
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    fs.closeSync(fd);
+    const lines = buf.toString('utf8').split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i].includes('"assistant"')) continue;
+      try {
+        const j = JSON.parse(lines[i]);
+        const m = j && j.type === 'assistant' && j.message && j.message.model;
+        if (m && /^[\w.:\[\]-]+$/.test(m) && m !== '<synthetic>') return m;
+      } catch {}
+    }
+  } catch {}
+  return null;
+}
+
 // Runs Claude Code once. Resolves { code } when it exits by itself, or { next, session,
 // why } after stopping it to move the conversation to another line.
 function runOnce(bin, args, env, ctx) {
@@ -249,6 +282,8 @@ function runOnce(bin, args, env, ctx) {
     }
     const read = eventsReader(ctx.events);
     let session = null;
+    let mode = null;
+    let transcript = null;
     let pending = null;
     let busy = false;
     let moving = false;
@@ -306,12 +341,14 @@ function runOnce(bin, args, env, ctx) {
       clearTimeout(timer);
       clearTimeout(lookTimer);
       await claude.stopInteractive(started);
-      resolve({ next, session, why: up ? null : pending.why, up });
+      resolve({ next, session, why: up ? null : pending.why, up, keep: { mode, model: transcript ? transcriptModel(transcript) : null } });
     }
 
     const poll = setInterval(() => {
       for (const e of read()) {
         if (e.session) session = e.session;
+        if (e.mode) mode = e.mode;
+        if (e.transcript) transcript = e.transcript;
         if (e.event === 'UserPromptSubmit' || e.event === 'Stop') {
           // You typed, Claude Code's own automatic continue ran, or a turn finished: the
           // session is moving again, so there's nothing to recover.
@@ -367,11 +404,12 @@ async function run({ bin, args, cfg, mode, line, prepare }) {
       else say(`${describe(line)} reached its limit, so this conversation continues on ${describe(result.next)}.`);
       log(`session: moving ${result.session} from ${describe(line)} to ${describe(result.next)}${result.up ? ' (back up)' : ''}`);
       line = result.next;
-      runArgs = resumeArgs(args, result.session, result.up ? null : CONTINUE_PROMPT);
+      runArgs = resumeArgs(args, result.session, result.up ? null : CONTINUE_PROMPT, result.keep || {});
+      if (result.keep && (result.keep.model || result.keep.mode)) log(`session: keeping ${[result.keep.model && `model ${result.keep.model}`, result.keep.mode && `permission mode ${result.keep.mode}`].filter(Boolean).join(' and ')}`);
     }
   } finally {
     fs.rmSync(events, { force: true });
   }
 }
 
-module.exports = { run, hook, supervisable, resumeArgs, withSettings, parseArgs, hookSettings, findNext, CONTINUE_PROMPT };
+module.exports = { transcriptModel, run, hook, supervisable, resumeArgs, withSettings, parseArgs, hookSettings, findNext, CONTINUE_PROMPT };

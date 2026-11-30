@@ -2,7 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
-## [1.24.5](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.5) · 2026-11-30
+## [1.24.6](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.6) · 2026-12-01
+
+- When a conversation moves to another account at a limit, it keeps the model and permission mode it had. It used to reopen with only the options it was started with, so a model picked with `/model` or a mode switched with Shift+Tab was lost, and the new account's own defaults applied (its default model, and Manual permissions).
+
+(https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.5) · 2026-11-30
 
 - Gemini API keys in AI Studio's newer format (`AQ.Ab…`) are accepted. They were refused as "not a Gemini key" because only the older `AIza…` keys were recognised; both work now.
 

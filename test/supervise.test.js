@@ -50,6 +50,16 @@ test('reopening keeps your flags, drops the old prompt, and resumes the same con
   assert.deepEqual(supervise.resumeArgs(['--permission-mode', 'plan', '--', '-not a flag'], 'S3'), ['--permission-mode', 'plan', '--resume', 'S3', CONTINUE]);
 });
 
+test("reopening on another line keeps the model and permission mode the session had, not the new account's defaults", () => {
+  // Changed during the session with /model and Shift+Tab: they replace the start flags.
+  assert.deepEqual(supervise.resumeArgs(['--model', 'opus', '--permission-mode', 'plan', 'go'], 'S4', CONTINUE, { model: 'claude-sonnet-5-5', mode: 'acceptEdits' }),
+    ['--model', 'claude-sonnet-5-5', '--permission-mode', 'acceptEdits', '--resume', 'S4', CONTINUE]);
+  assert.deepEqual(supervise.resumeArgs([], 'S5', CONTINUE, { model: 'claude-opus-5-5', mode: 'bogus' }), ['--model', 'claude-opus-5-5', '--resume', 'S5', CONTINUE]);
+  const t = path.join(root, 'transcript.jsonl');
+  fs.writeFileSync(t, [{ type: 'user', message: { content: 'hi' } }, { type: 'assistant', message: { model: 'claude-opus-5-5', content: [] } }, { type: 'assistant', message: { model: '<synthetic>', content: [] } }].map((l) => JSON.stringify(l)).join('\n'));
+  assert.equal(supervise.transcriptModel(t), 'claude-opus-5-5');
+});
+
 test('your own --settings and hooks are kept alongside the session hooks', () => {
   const mine = JSON.stringify({ model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } });
   const args = supervise.withSettings(['--settings', mine, 'hello'], { hooks: supervise.hookSettings() });
