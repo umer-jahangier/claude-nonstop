@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>claude-nonstop · Keep Claude Code working through usage limits</title>
-<meta name="description" content="Free, open-source tool by Umer Jahangier that keeps Claude Code, Codex and the Claude desktop app working through usage limits: next account, then API keys.">
+<meta name="description" content="Free, open-source tool by Umer Jahangier that keeps Claude Code, Codex and the Claude desktop app working through usage limits: next account, then API keys. Claude, ChatGPT and Gemini, cloud-session import and one-click connectors.">
 <meta name="author" content="Muhammad Umer (Umer Jahangier)">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="google-site-verification" content="1LB4ZIWvWy8WoZV8dKLjAAnKZr0qMV4szFTtsrf-Bf0">
@@ -57,7 +57,7 @@
     "@id": "https://umer-jahangier.github.io/claude-nonstop/#software"
    },
    "inLanguage": "en",
-   "dateModified": "2026-11-19",
+   "dateModified": "2026-12-01",
    "primaryImageOfPage": "https://umer-jahangier.github.io/claude-nonstop/og.png"
   },
   {
@@ -68,7 +68,7 @@
    "@id": "https://umer-jahangier.github.io/claude-nonstop/#software",
    "name": "claude-nonstop",
    "alternateName": "umer-jahangier/claude-nonstop",
-   "description": "Free, open-source tool that keeps Claude Code, Codex and the Claude desktop app working through usage limits. When a Claude subscription hits its session or weekly limit, it moves to your next account, then to your API keys, one by one. Runs on Claude and ChatGPT accounts and on Anthropic and OpenAI API keys.",
+   "description": "Free, open-source tool that keeps Claude Code, Codex and the Claude desktop app working through usage limits. When a Claude subscription hits its session or weekly limit, it moves to your next account, then to your API keys, one by one. Runs on Claude, ChatGPT and Gemini accounts and on Anthropic, OpenAI and Gemini API keys. Also brings your cloud sessions to your computer, merges chats across accounts, and connects the Claude app to services such as GitHub, Gmail, Slack, n8n and Notion.",
    "url": "https://umer-jahangier.github.io/claude-nonstop/",
    "applicationCategory": "DeveloperApplication",
    "applicationSubCategory": "Command-line tool",
@@ -547,6 +547,7 @@ footer a:hover { color: var(--accent); }
             <li class="row" data-s="ok"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-person"/></svg></span><span class="row-text"><span class="row-title">ChatGPT</span><span class="row-sub">ChatGPT account</span></span><span class="state"><span class="dot"></span><span class="st">Ready</span></span></li>
             <li class="row" data-s="ok"><span class="tile key"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg></span><span class="row-text"><span class="row-title">Personal</span><span class="row-sub">Anthropic API key</span></span><span class="state"><span class="dot"></span><span class="st">Works</span></span></li>
             <li class="row" data-s="ok"><span class="tile key"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg></span><span class="row-text"><span class="row-title">Backup</span><span class="row-sub">OpenAI API key</span></span><span class="state"><span class="dot"></span><span class="st">Works</span></span></li>
+            <li class="row" data-s="ok"><span class="tile key"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg></span><span class="row-text"><span class="row-title">Studio</span><span class="row-sub">Gemini API key</span></span><span class="state"><span class="dot"></span><span class="st">Works</span></span></li>
           </ol>
         </div>
         <figcaption><span id="relay-note">An example order: Work hit its limit, so the session moved on to Main account.</span><button class="textbtn" type="button" id="relay-toggle" hidden>Play</button></figcaption>
@@ -559,8 +560,10 @@ footer a:hover { color: var(--accent); }
         <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-person"/></svg></span><span class="row-text"><span class="row-title">Subscriptions first</span><span class="row-sub">Sessions start on the first account with usage left. API keys are used only when every account is out.</span></span></li>
         <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-resume"/></svg></span><span class="row-text"><span class="row-title">Never stalls at a limit</span><span class="row-sub">If an account runs out mid-task, the same conversation reopens on your next line and carries on by itself. With nothing left, it waits for the reset.</span></span></li>
         <li class="row"><span class="tile key"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg></span><span class="row-text"><span class="row-title">Keys switch mid-request</span><span class="row-sub">A local gateway sends each request on your first working key. When a key runs out of credit, the same request goes out again on the next one.</span></span></li>
-        <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg></span><span class="row-text"><span class="row-title">Every tool, every line</span><span class="row-sub">Claude Code, Codex, Cursor and the Claude desktop app run on Claude and ChatGPT accounts and on Anthropic and OpenAI keys, translated on the way.</span></span></li>
-        <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-history"/></svg></span><span class="row-text"><span class="row-title">Your chats stay</span><span class="row-sub">Every account shares one Claude Code history, so <code>claude --resume</code> shows all of it.</span></span></li>
+        <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg></span><span class="row-text"><span class="row-title">Every tool, every line</span><span class="row-sub">Claude Code, Codex, Cursor and the Claude desktop app run on Claude, ChatGPT and Gemini accounts and on Anthropic, OpenAI and Gemini keys, translated on the way, tool calls included.</span></span></li>
+        <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-history"/></svg></span><span class="row-text"><span class="row-title">Your chats stay, and come home</span><span class="row-sub">Every account shares one Claude Code history. Cloud sessions from every Claude account and Codex Cloud are brought to your computer, work on one repository becomes one project with a handoff note, and you can merge chats from any account into one.</span></span></li>
+        <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg></span><span class="row-text"><span class="row-title">Connectors that connect</span><span class="row-sub">Browse almost 600 connectors and add them in one click: GitHub, Gmail, Drive, Calendar, Slack, n8n, HighLevel, Vercel, Cloudflare, Notion and more. claude-nonstop signs in for the Claude app, keeps the sign-in fresh, and tests each one. Switch accounts any time.</span></span></li>
+        <li class="row"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="row-text"><span class="row-title">See what's really in use</span><span class="row-sub">The page's cable follows the line your requests actually go out on, with each account's usage left. Accounts at a limit, or turned off by their organization, are skipped and shown as such.</span></span></li>
         <li class="row"><span class="tile key"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="row-text"><span class="row-title">Secrets stay on your computer</span><span class="row-sub">Keys are encrypted at rest, with the encryption key in your system's credential store. No telemetry.</span></span></li>
       </ul>
     </section>
@@ -599,10 +602,11 @@ footer a:hover { color: var(--accent); }
             <tr><th scope="row">Claude desktop app</th><td>Its third-party mode, set up by the installer</td></tr>
             <tr><th scope="row">Codex</th><td>The <code>codex</code> command and the Codex app, set up by the installer, with no OpenAI sign-in needed</td></tr>
             <tr><th scope="row">Cursor and others</th><td>Any tool that takes an OpenAI base address</td></tr>
+            <tr><th scope="row">Connectors (MCP)</th><td>Added on claude-nonstop's page and handed to the Claude desktop app, signed in through the gateway</td></tr>
           </tbody>
         </table>
       </div>
-      <p style="margin-top:14px" class="sub">Each of them can run on Claude accounts, ChatGPT accounts, Anthropic API keys and OpenAI API keys, in the order you choose.</p>
+      <p style="margin-top:14px" class="sub">Each of them can run on Claude, ChatGPT and Gemini accounts and on Anthropic, OpenAI and Gemini API keys (including the newer <code>AQ.</code> Gemini keys), in the order you choose. Model pickers list each service's current models.</p>
     </section>
 
     <section id="guides" aria-labelledby="guides-h">

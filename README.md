@@ -2,7 +2,9 @@
 
 **Keep Claude Code working through plan limits.** claude-nonstop is a free, open-source tool that keeps Claude Code working when your Claude subscription hits its session or weekly limit: it starts your next session on your next account, and when every account is out, it moves to your API keys, one by one. You keep typing `claude` like always.
 
-**Any subscription, any tool.** The same local gateway also takes ChatGPT accounts and OpenAI API keys, and answers Codex, Cursor and any OpenAI-compatible tool as well as Claude Code. A Codex session can run on your Claude subscription; Claude Code can run on your ChatGPT one. See [Other tools and accounts](#other-tools-and-accounts).
+**Any subscription, any tool.** The same local gateway also takes ChatGPT and Gemini accounts and OpenAI and Gemini API keys, and answers Codex, Cursor and any OpenAI-compatible tool as well as Claude Code and the Claude desktop app. A Codex session can run on your Claude subscription; Claude Code can run on your ChatGPT one. See [Other tools and accounts](#other-tools-and-accounts).
+
+**Your work comes with you.** Cloud sessions from every Claude account and Codex Cloud are brought to your computer, chats from different accounts can be merged into one, and the Claude desktop app gets one-click connectors (GitHub, Gmail, Slack, n8n, Notion and almost 600 more) that claude-nonstop signs in to for it.
 
 [![CI](https://github.com/umer-jahangier/claude-nonstop/actions/workflows/ci.yml/badge.svg)](https://github.com/umer-jahangier/claude-nonstop/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/umer-jahangier/claude-nonstop)](https://github.com/umer-jahangier/claude-nonstop/releases/latest)
@@ -30,6 +32,8 @@ That's the default order. Mix it however you like (say Work account, then a key,
 - [Everyday use](#everyday-use)
 - [The web page](#the-web-page)
 - [The Claude desktop app](#the-claude-desktop-app)
+- [Connectors](#connectors)
+- [Cloud sessions and merging](#cloud-sessions-and-merging)
 - [Other tools and accounts](#other-tools-and-accounts)
 - [Commands](#commands)
 - [How it works](#how-it-works)
@@ -48,12 +52,15 @@ That's the default order. Mix it however you like (say Work account, then a key,
 - **Never stalls at a limit.** If an account runs out in the middle of your work, the same conversation reopens on your next account, then on your API keys, and carries on by itself. With nothing else left, it waits for the reset and continues on its own.
 - **Keys switch mid-request.** A local gateway sends each request with your first working key. If a key runs out of credit, the same request goes out again on the next key, and your session never notices.
 - **Your chats stay.** Every account and key shares one Claude Code history, so it's always the same conversation, and `claude --resume` shows all of them. In the desktop app, your claude.ai chats and earlier sessions can be brought into third-party mode with one import.
+- **Cloud sessions come home.** **Bring All Cloud Sessions Here** copies the Claude Code sessions from every account's cloud, and ChatGPT accounts' Codex Cloud threads, to this computer, where Claude Code, Codex and the desktop app all open them. Work on one repository from several accounts lands in one project with a handoff note. It works on an account that's at its limit, too. See [Cloud sessions and merging](#cloud-sessions-and-merging).
+- **Merge chats.** Pick chats from any account or Codex and merge them into one, to carry on with everything in context.
+- **One-click connectors.** Almost 600 connectors for the desktop app, with the most used first (GitHub, Gmail, Drive, Calendar, Slack, n8n, HighLevel, Vercel, Cloudflare, Notion, HubSpot). claude-nonstop signs in to each for the app, keeps the sign-in fresh, tests it, and lets you change the account behind it. See [Connectors](#connectors).
 - **One command to install, nothing to configure by hand.** It brings its own Node.js, installs Claude Code if you don't have it, and sets everything up.
-- **A web page at `https://claude.nonstop`** to add accounts and keys, see what's in use, and switch lines by dragging a cable. Dark by default, with Light and Automatic (your computer's setting) one click away.
+- **A web page at `https://claude.nonstop`** to add accounts and keys, see what's in use, and switch lines by dragging a cable. The cable follows the line requests actually go out on; each account shows its usage left, and one at its limit or turned off by its organization shows as such and is skipped. Dark by default, with Light and Automatic (your computer's setting) one click away.
 - **Works in the terminal and in the Claude desktop app**, on macOS, Windows and Linux.
-- **ChatGPT accounts and OpenAI keys too.** Add them next to your Claude ones. Codex, Cursor and other OpenAI-format tools point at the same gateway, and every tool can run on every line: requests are translated between Anthropic's and OpenAI's formats on the way.
+- **ChatGPT and Gemini too.** Add ChatGPT and Gemini accounts and OpenAI and Gemini keys (`sk-proj-…`, `AQ.…`, `AIza…`) next to your Claude ones. Codex, Cursor and other OpenAI-format tools point at the same gateway, and every tool can run on every line: requests are translated between Anthropic's, OpenAI's and Gemini's formats on the way. The model pickers list each service's current models.
 - **Your secrets stay on your computer, encrypted.** Keys are only ever sent to Anthropic.
-- **Updates itself** from GitHub releases.
+- **Updates itself** from signed GitHub releases, within the hour, on by default.
 
 ## Install
 
@@ -133,8 +140,9 @@ claude-nonstop: using Work (subscription)
 | The cable | Plugged into the line in use. Drag its plug onto another line to switch to it; the plug's light blinks for every request |
 | Globe | A light travels from your computer to Anthropic and back for every gateway request. Drag it to spin it |
 | Activity | Every request, key switch and new session, live |
-| Desktop App tab | Sets up the Claude desktop app with one click, with manual steps as a fallback |
-| Settings tab | Appearance (Dark by default, Light, or Automatic to follow your computer), how long a used-up key or a limited account is skipped, and what's set up on this computer |
+| Apps tab | Sets up the Claude desktop app, Codex and Cursor with one click (manual steps as a fallback), and holds the desktop app's [connectors](#connectors) |
+| Settings tab | Appearance (Dark by default, Light, or Automatic to follow your computer), the default model on each service's lines, how long a used-up key or a limited account is skipped, and what's set up on this computer |
+| Bring All Cloud Sessions Here, Merge Chats | [Cloud sessions and merging](#cloud-sessions-and-merging) |
 
 **Addresses.** Any of these opens the page:
 
@@ -166,13 +174,39 @@ Then **quit and reopen the desktop app.** Its sign-in screen offers the third-pa
 
 **SSH sessions in the desktop app.** In third-party mode the app refuses SSH sessions while the gateway is at 127.0.0.1, because Claude Code on the server would have to reach it. `claude-nonstop ssh add <host>` sets a server up for them: it points `claude.nonstop` at 127.0.0.1 there and adds the gateway's certificate authority to its trust store (root or password-free sudo needed), and the gateway then keeps a reverse tunnel open to it, so the server's `127.0.0.1:43118` leads back to the gateway on this computer. The desktop app is given `https://claude.nonstop:43118`, which works on both machines. `claude-nonstop ssh` shows each server's tunnel, and `claude-nonstop ssh remove <host>` undoes it.
 
-**Your cloud sessions come along too.** Each Claude account keeps its Claude Code sessions in the cloud: the ones you ran on claude.ai/code, through Remote Control, or on another computer. When you add or sign in to an account, claude-nonstop brings them to this computer, and **Bring Cloud Sessions Here** in an account's menu (or `claude-nonstop sessions import`) does it any time. Each becomes an ordinary Claude Code session that `claude --resume` lists in a terminal, with its whole conversation **Merge chats into one.** **Merge Chats…** in the page (or `claude-nonstop sessions chats` and `claude-nonstop sessions merge <into|new> <chat>…`) lists every Claude Code chat on this computer, your own, imported cloud sessions and Codex Cloud threads, by folder and account. Tick the ones to bring together and pick what they merge into: one of them to continue, or a new chat in a folder. You get one new chat: that conversation as it was, then what each other chat asked and did (its asks, replies, commands and files, which account or provider, where its files are), condensed so several long chats still fit. It's in `claude --resume`, Codex and the desktop app's Import page like the rest; the originals stay as they are. **Codex gets them too**: every imported chat is handed to Codex's own importer, so it's a Codex thread as well (the Codex app and `codex resume`), and you can carry on in whichever you like; turn this off with `"importIntoCodex": false` in the config. **The Claude desktop app** adds outside chats only through its own importer, so after an import claude-nonstop opens its Import page: choose **Cowork & Code** there (Settings → Import & export) and they join its sidebar. The folders the import makes are marked trusted for Claude Code, so the app accepts them, except ones whose project settings run hooks or MCP servers, which you trust yourself the first time you open them. **Work on one project from several accounts comes back as one project.** Every session and Codex task that worked on the same git repository, from any account, lands in one folder, `~/Claude Imports/<owner>-<repo>/`: a single clone of the repository (using your own git access), every session's conversation listed by `claude --resume` there, and a Codex task's changes applied to the working tree when it's clean. `.claude-nonstop/HANDOFF.md` merges them: for each session and task, newest first, which account it ran on, its branch, what it started with, what was last asked and where it ended. New Claude Code sessions in that folder read it automatically (through `CLAUDE.local.md`), so you pick up where any account left off; neither file is committed. A session whose folder is on this computer is filed under that folder, and one with no repository gets its own folder in `~/Claude Imports/<account>/`, with every file it wrote rebuilt in `recovered-files/`. **Bring All Cloud Sessions Here** (or `claude-nonstop sessions import all`) does every connected account in one go. Sessions already on this computer are skipped, and importing again refreshes the ones that have grown. `claude-nonstop sessions` shows each account's sessions and which are here. ChatGPT accounts bring their Codex Cloud threads (the Codex work at chatgpt.com/local/… and in the Codex app's cloud workspaces: each conversation, as a chat Claude Code and Codex both resume, with the cloud workspace's files copied into its folder; credential folders such as .aws are never copied) and their Codex cloud tasks the same way: each task's details and full diff in its own folder, applied to a clone of its repository when the task names one (read through Codex's own `codex cloud`, so Codex needs to be installed).
-
 **Your chats come along.** Third-party mode keeps its own history, separate from claude.ai. claude-nonstop turns on Anthropic's [import](https://claude.com/docs/third-party/claude-desktop/import): in the desktop app, open **Settings → Import & export → Import…** to bring over your claude.ai chats and projects and the Code and Cowork sessions already on this computer. A new chat also offers the import when it finds earlier sessions. It's a copy: your claude.ai history stays where it is, and running it again adds only what's new.
 
-**Browser, extensions, plugins and connectors work as before.** Third-party mode turns some of these off unless they're switched on, so claude-nonstop switches them on: the built-in browser in Code sessions (with its address bar, not just the localhost preview), desktop extensions, and Anthropic's plugin marketplace in Claude Code. The app also hides its connector directory and its Add button in third-party mode, so claude-nonstop brings the directory back as a plugin marketplace: open **Directory → Organization → nonstop-connectors** in the desktop app to browse the 480 connectors from [Anthropic's connector directory](https://claude.com/connectors) that work in third-party mode (Canva, Notion, Figma, Linear, Atlassian, Miro and more), install the ones you want, and sign in to each when you first use it. The list lives in this repository's [`connectors`](connectors) folder and the app fetches updates by itself. The page's **Apps** tab also has **Browse Connectors…**: search the same connectors plus GitHub, tick the ones you want, and add them in one go. GitHub signs in with an access token instead of the app's own sign-in: claude-nonstop uses your GitHub CLI sign-in (`gh auth login`) when there is one, or a token you paste once, kept encrypted and handed to the app only when it connects. For any other server, **Add by Address…** checks how it signs in and asks for a token only if it needs one (or use `claude-nonstop connectors add <name> <https-url> [--token <token>]`). On a Mac, each change to that list means approving the updated profile in System Settings. Connectors made by Anthropic itself (such as Gmail, Google Drive or Microsoft 365) only work on the Claude.ai sign-in.
+**Browser, extensions and plugins work as before.** Third-party mode turns some of these off unless they're switched on, so claude-nonstop switches them on: the built-in browser in Code sessions (with its address bar, not just the localhost preview), desktop extensions, and Anthropic's plugin marketplace in Claude Code. The app hides its connector directory in third-party mode; claude-nonstop brings it back (see [Connectors](#connectors)). The Claude in Chrome extension is separate: it signs in to claude.ai itself and can't go through the gateway.
 
-Installed the desktop app later? Run `claude-nonstop desktop`, or click **Set Up Automatically** on the page's **Desktop App** tab.
+Installed the desktop app later? Run `claude-nonstop desktop`, or click **Set Up Automatically** on the page's **Apps** tab.
+
+## Connectors
+
+The desktop app hides its own connector directory and Add button when it runs on the gateway, so claude-nonstop brings connectors back, and does the hard part for you.
+
+**Browse Connectors…** on the page's **Apps** tab lists almost 600 connectors: the most used first, then every connector from [Anthropic's directory](https://claude.com/connectors) that works outside Claude.ai, re-checked with each release. Search matches every word you type, in the name, maker, description or address (try `ghl`). Tick the ones you want and add them in one go.
+
+| Connector | How it connects |
+| --- | --- |
+| HighLevel (GHL), Vercel, Cloudflare, Notion, Linear, Canva, Stripe, Supabase, Zapier and most others | Click **Add**, sign in on the service's own page that opens |
+| GitHub | Your GitHub CLI sign-in (`gh auth login`), or a token you paste |
+| n8n | Your instance's MCP server address and token (n8n → Settings → MCP Access); several instances side by side are fine |
+| Gmail, Google Drive, Google Calendar, Slack, HubSpot | These don't let apps register themselves: create an OAuth app once and paste its client ID and secret. The page says how, with the redirect URL to register. One Google app serves all three Google connectors |
+
+**How they connect.** claude-nonstop signs in to the service itself (in your browser, back to the gateway), keeps the sign-in encrypted and renews it, and the Claude app reaches the connector through the gateway at `127.0.0.1`, which adds the sign-in to every request. The app never holds the token. It also fixes answers the app would otherwise reject. Each connector's row shows whether it's connected, with **Connect**, **Change Account** (a new token, another n8n instance, or a fresh sign-in as someone else) and **Test**, which asks the connector for its tools the way Claude will.
+
+**Add by Address…** takes any other MCP server: it works out how the server signs in and asks for a token or an OAuth app only when it needs one. From the terminal: `claude-nonstop connectors catalog [search]`, `connectors add <name>`, `connectors add <name> <url> [--token <token>]`.
+
+Adding or removing a connector updates the app's settings: on a Mac, approve the updated profile in **System Settings → General → Device Management** within a few minutes (macOS discards it otherwise), then quit and reopen Claude; on Windows, accept the prompt and quit Claude fully, tray icon included. Changing a connector's account needs neither. A few services only let apps they've approved sign in (Figma): those are handed to the Claude app to sign in itself. Connectors made by Anthropic (such as its Microsoft 365 connector) only work on the Claude.ai sign-in.
+
+## Cloud sessions and merging
+
+Each Claude account keeps its Claude Code sessions in the cloud: the ones you ran on claude.ai/code, through Remote Control, or on another computer. ChatGPT accounts keep Codex Cloud threads and tasks.
+
+- **Bring them here.** **Bring All Cloud Sessions Here** on the page (or `claude-nonstop sessions import all`) copies them from every connected account; an account's **…** menu does one account. It works on an account that's at its usage limit, since reading sessions spends none. Each becomes an ordinary Claude Code session that `claude --resume` lists, with its whole conversation, and a Codex thread too (`codex resume`, the Codex app). Afterwards claude-nonstop opens the desktop app's Import page: choose **Cowork & Code** and they join its sidebar, with their titles.
+- **One project per repository.** Every session and Codex task that worked on the same git repository, from any account, lands in one folder, `~/Claude Imports/<owner>-<repo>/`, with one clone of the repository. `.claude-nonstop/HANDOFF.md` sums up each: which account it ran on, its branch, what was last asked and where it ended, and new sessions there read it automatically. A session with no repository gets its own folder, with the files it wrote rebuilt in `recovered-files/`. Codex Cloud threads bring their workspace's files (never credential folders such as `.aws`).
+- **Merge chats.** **Merge Chats…** (or `claude-nonstop sessions chats` and `sessions merge <into|new> <chat>…`) lists every chat on this computer, by folder and account. Tick the ones to bring together and pick what they merge into, one of them or a new chat: you get one chat with that conversation, then a condensed record of what each other chat asked and did. The originals stay as they are.
+- Importing again skips what's here and refreshes what has grown. `claude-nonstop sessions` shows each account's sessions and which are here.
 
 ## Other tools and accounts
 
@@ -180,7 +214,7 @@ The gateway speaks three formats: Anthropic's Messages API (`/v1/messages`, Clau
 
 **ChatGPT accounts.** `claude-nonstop accounts add "Work" --chatgpt`, or **Add Account…** on the web page and pick **ChatGPT**. OpenAI's own sign-in page opens, the way Codex signs in; the sign-in lands in claude-nonstop's encrypted vault and renews itself. Already signed in to Codex on this computer? Add `--import-codex` (or tick the box on the page) to take that sign-in over instead. Requests on a ChatGPT account go to the Codex backend as Codex, which is the only way OpenAI takes a subscription sign-in. Usage comes back with every answer and shows on the account's line like a Claude account's. The Codex backend serves only the models on its own list for the account (GPT-6 names at the time of writing, which it may change at any point): claude-nonstop asks each account for that list and sends the model a tool asked for when it's there, otherwise the account's first choice, so a tool asking for an older or a Claude name still gets an answer. `/v1/models` lists them.
 
-**Gemini accounts and keys.** `claude-nonstop accounts add "Work" --gemini`, or **Add Account…** on the page and pick **Gemini**: Google's own sign-in page opens, the way Gemini CLI signs in, and requests on that account go to Gemini Code Assist under the account's own plan. Google has stopped serving the free "Gemini Code Assist for individuals" tier to Gemini CLI's client, so this needs a Code Assist licence on your own Google Cloud project; for most people a Gemini API key (free from aistudio.google.com/apikey) is the way in. Signed in to Gemini CLI already, with its sign-in saved in `~/.gemini/oauth_creds.json`? Add `--import-gemini` (or tick the box on the page). Gemini API keys (`AIza…`) are added like any other key. Any tool's request goes out on a Gemini line, translated: Claude Code, Codex, Cursor and the desktop app work on Gemini as on any other line, tool calls included. A request for a Claude or GPT model gets the **On a Gemini line** default from Settings; if a line isn't given that model (a preview, say), the gateway tries the next Gemini model it serves. An account's usage is read from Code Assist's own quota readout.
+**Gemini accounts and keys.** `claude-nonstop accounts add "Work" --gemini`, or **Add Account…** on the page and pick **Gemini**: Google's own sign-in page opens, the way Gemini CLI signs in, and requests on that account go to Gemini Code Assist under the account's own plan. Google has stopped serving the free "Gemini Code Assist for individuals" tier to Gemini CLI's client, so this needs a Code Assist licence on your own Google Cloud project; for most people a Gemini API key (free from aistudio.google.com/apikey) is the way in. Signed in to Gemini CLI already, with its sign-in saved in `~/.gemini/oauth_creds.json`? Add `--import-gemini` (or tick the box on the page). Gemini API keys (the newer `AQ.…` keys from AI Studio, and older `AIza…` ones) are added like any other key. Any tool's request goes out on a Gemini line, translated: Claude Code, Codex, Cursor and the desktop app work on Gemini as on any other line, tool calls included. A request for a Claude or GPT model gets the **On a Gemini line** default from Settings; if a line isn't given that model (a preview, say), the gateway tries the next Gemini model it serves. An account's usage is read from Code Assist's own quota readout.
 
 **Model lists stay current.** The default-model pickers in Settings, and the gateway's `/v1/models`, list what each service's own model list offers now, read with your keys and sign-ins every few hours: Anthropic's models (through a Claude account or key), OpenAI's (through a key) and each ChatGPT account's backend, and Gemini's (through a key, or the models a Google account has a quota for).
 
@@ -236,6 +270,11 @@ requires_openai_auth = false
 | `claude-nonstop connectors add <name>` | Add one from the catalog (`--token <token>` for those that take a token) |
 | `claude-nonstop connectors add <name> <https-url>` | Add any server: how it signs in is checked (`--token <token>` for an access token, `--no-oauth` for none) |
 | `claude-nonstop connectors remove <name>` | Remove a connector |
+| `claude-nonstop sessions` | Each account's cloud sessions, and which are on this computer |
+| `claude-nonstop sessions import [n\|all]` | Bring cloud sessions here (one account, or every one) |
+| `claude-nonstop sessions chats [search]` | List the chats on this computer |
+| `claude-nonstop sessions merge <into\|new> <chat>…` | Merge chats into one |
+| `claude-nonstop ssh [add\|remove] <host>` | Let the desktop app's SSH sessions on a server reach the gateway |
 | `claude-nonstop setup` | Run the whole setup again (safe to repeat) |
 | `claude-nonstop service install` / `uninstall` | Start the gateway at login, or stop doing so |
 | `claude-nonstop shell install` / `uninstall` | Make plain `claude` go through claude-nonstop, or undo it |
@@ -361,7 +400,7 @@ The claude-nonstop profile isn't signed because it's made on your own Mac during
 - **What it doesn't do:** it installs no certificates, changes no system settings, and touches no other app.
 - **Undoing it:** remove it any time in **System Settings → General → Device Management**. The file is also saved at `~/.claude-nonstop/claude-nonstop-desktop.mobileconfig` if you'd like to read it.
 
-Rather not install a profile at all? Set the desktop app up by hand with the values on the page's **Desktop App** tab.
+Rather not install a profile at all? Set the desktop app up by hand with the values on the page's **Apps** tab.
 
 ### Will I still see limit messages?
 
