@@ -121,7 +121,11 @@ test('Gemini and OpenAI keys are recognised, including OpenAI project keys', () 
   assert.equal(keys.problemWith(GEMINI_KEY('ok')), null);
   assert.equal(keys.newEntry('sk-proj-Ab_cd-EF.gh1234567890abcdefghijKLMN', 'o', 1).provider, 'openai');
   assert.equal(keys.problemWith('sk-proj-Ab_cd-EF.gh1234567890abcdefghijKLMN'), null);
-  assert.match(keys.problemWith('hello'), /Gemini keys with AIza/);
+  assert.match(keys.problemWith('hello'), /Gemini keys with AQ\. or AIza/);
+  // AI Studio's newer Auth keys.
+  const aq = 'AQ.Ab8RN6Kx_3tqzVYp1w-0aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456';
+  assert.equal(keys.problemWith(aq), null);
+  assert.equal(keys.newEntry(aq, 'g', 1).provider, 'gemini');
 });
 
 test('a Gemini key is tested against Google, not Anthropic', async () => {

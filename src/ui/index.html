@@ -2829,10 +2829,10 @@ function sheetContent() {
   if (sh.kind === 'add-key') {
     return `<form data-form="add-key" autocomplete="off">
       <h2 id="sheet-title">Add an API key</h2>
-      <p class="lede">A Claude key (<code>sk-ant-api…</code>), an OpenAI key (<code>sk-…</code> or <code>sk-proj-…</code>) or a Gemini key (<code>AIza…</code>); it's told apart by how it looks and tested as soon as you save it. Get one: <a href="${KEYS_URL}" target="_blank" rel="noopener noreferrer">Claude</a> · <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a> · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini</a></p>
+      <p class="lede">A Claude key (<code>sk-ant-api…</code>), an OpenAI key (<code>sk-…</code> or <code>sk-proj-…</code>) or a Gemini key (<code>AQ.…</code> or <code>AIza…</code>); it's told apart by how it looks and tested as soon as you save it. Get one: <a href="${KEYS_URL}" target="_blank" rel="noopener noreferrer">Claude</a> · <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a> · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini</a></p>
       <div class="fields">
         <div class="field"><label for="f-label">Name</label><input id="f-label" name="label" maxlength="60" placeholder="Personal, Team…" autofocus spellcheck="false"></div>
-        <div class="field"><label for="f-key">Key</label><input id="f-key" class="mono-input" name="key" type="password" placeholder="sk-ant-api03-…, sk-proj-… or AIza…" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
+        <div class="field"><label for="f-key">Key</label><input id="f-key" class="mono-input" name="key" type="password" placeholder="sk-ant-api03-…, sk-proj-…, AQ.… or AIza…" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
       </div>
       <p class="hint">Encrypted on this computer, with the encryption key kept in ${esc(S.keystore || 'your system keychain')}. It's only ever sent to the service it belongs to.</p>
       <p class="sheet-error" id="sheet-error" role="alert" hidden></p>
@@ -3456,7 +3456,7 @@ document.addEventListener('submit', async (event) => {
       startJob(r.job, r.id);
       openSheet('job');
     } else if (kind === 'add-key') {
-      if (!String(data.key || '').trim()) { sheetError('Paste the API key. Claude keys start with sk-ant-api, OpenAI keys with sk-, Gemini keys with AIza.'); return; }
+      if (!String(data.key || '').trim()) { sheetError('Paste the API key. Claude keys start with sk-ant-api, OpenAI keys with sk-, Gemini keys with AQ. or AIza.'); return; }
       submit.innerHTML = `${SPINNER}Testing…`;
       const r = await api('POST', '/api/keys', { label: data.label, key: data.key });
       await closeSheet();

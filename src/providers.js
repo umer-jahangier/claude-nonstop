@@ -180,9 +180,10 @@ const gemini = {
     ['gemini-2.5-pro', 'Gemini 2.5 Pro'],
     ['gemini-2.5-flash', 'Gemini 2.5 Flash'],
   ],
-  looksLikeKey: (key) => /^AIza[A-Za-z0-9_-]{30,}$/.test(key),
+  // The older Standard keys (AIza…) and AI Studio's newer Auth keys (AQ.Ab…, with dots).
+  looksLikeKey: (key) => /^AIza[A-Za-z0-9_-]{30,}$/.test(key) || /^AQ\.[A-Za-z0-9_.-]{30,}$/.test(key),
   keyProblem(key) {
-    if (!gemini.looksLikeKey(key)) return "that doesn't look like a Gemini API key (they start with AIza).";
+    if (!gemini.looksLikeKey(key)) return "that doesn't look like a Gemini API key (they start with AQ. or AIza). Copy the whole key with AI Studio's Copy key button, not the shortened one in the list.";
     return null;
   },
   upstream: (cfg) => process.env.CLAUDE_NONSTOP_GEMINI_UPSTREAM || cfg.geminiUpstream || gemini.apiUrl,

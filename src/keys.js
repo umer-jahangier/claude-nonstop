@@ -80,8 +80,8 @@ function newEntry(key, label, position) {
 function problemWith(key) {
   if (/^sk-ant-/.test(key)) return providers.anthropic.keyProblem(key);
   if (/^sk-/.test(key)) return providers.openai.keyProblem(key);
-  if (/^AIza/.test(key)) return providers.gemini.keyProblem(key);
-  return "that doesn't look like an API key: Claude keys start with sk-ant-api, OpenAI keys with sk-, Gemini keys with AIza.";
+  if (/^(AIza|AQ\.)/.test(key)) return providers.gemini.keyProblem(key);
+  return "that doesn't look like an API key: Claude keys start with sk-ant-api, OpenAI keys with sk-, Gemini keys with AQ. or AIza.";
 }
 
 module.exports = { API_VERSION, fingerprint, mask, looksLikeKey, problemWith, errorMessage, probe, check, pick, newEntry };
