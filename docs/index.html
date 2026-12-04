@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="claude-nonstop">
 <meta property="og:title" content="claude-nonstop · Keep Claude Code working through usage limits">
-<meta property="og:description" content="When a Claude subscription hits its limit, claude-nonstop moves to your next account, then your API keys. Works with Claude Code, Codex and the Claude desktop app. Free and open source, by Umer Jahangier.">
+<meta property="og:description" content="When a Claude subscription hits its limit, claude-nonstop moves to your next account, then your API keys: Claude, ChatGPT and Gemini. Works with Claude Code, Codex, Cursor and the Claude desktop app, with cloud-session import and one-click connectors. Free and open source, by Umer Jahangier.">
 <meta property="og:url" content="https://umer-jahangier.github.io/claude-nonstop/">
 <meta property="og:image" content="https://umer-jahangier.github.io/claude-nonstop/og.png">
 <meta property="og:image:width" content="1280">
@@ -547,7 +547,7 @@ footer a:hover { color: var(--accent); }
 <main id="main">
   <div class="col hero">
     <h1>Keep Claude Code working through usage limits.</h1>
-    <p class="lead"><strong>claude-nonstop</strong> is a free, open-source tool that keeps Claude Code, Codex and the Claude desktop app working when a subscription hits its session or weekly limit. It moves your work to your next account, then to your API keys, one by one, and you keep typing <code>claude</code> like always.</p>
+    <p class="lead"><strong>claude-nonstop</strong> is a free, open-source tool that keeps Claude Code, Codex and the Claude desktop app working when a subscription hits its session or weekly limit. It moves your work to your next account, then to your API keys, one by one, and you keep typing <code>claude</code> like always. Claude, ChatGPT and Gemini accounts and keys all work, your cloud sessions come to your computer, and the desktop app gets one-click connectors.</p>
 
     <div class="install group" id="install">
       <div class="install-head">
@@ -619,6 +619,14 @@ footer a:hover { color: var(--accent); }
     <figcaption>The page that comes with it, at <code>https://claude.nonstop</code>, shown here with example accounts. Drag the cable to switch lines.</figcaption>
   </figure>
 
+  <figure class="shot">
+    <picture>
+      <source srcset="img/connectors-dark.webp" type="image/webp">
+      <img src="img/connectors-dark.jpg" width="1600" height="1089" loading="lazy" decoding="async" alt="Connectors on the claude-nonstop page: GitHub, n8n and Notion connected, with Change Account and Test buttons, and Vercel waiting for its sign-in with Connect.">
+    </picture>
+    <figcaption>Connectors for the Claude desktop app: connected, tested, and one click to change the account behind each.</figcaption>
+  </figure>
+
   <div class="col">
     <section id="how-it-works" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
@@ -629,7 +637,11 @@ footer a:hover { color: var(--accent); }
       <h3>API keys switch mid-request</h3>
       <p>Requests go through a local gateway on <code>127.0.0.1</code>. If a key answers that its credit is too low, the gateway sends the same request again on the next key, so a running session never notices. A used-up key is skipped for 30 minutes, in case you top it up.</p>
       <h3>Codex, Cursor and the Claude desktop app</h3>
-      <p>The gateway speaks Anthropic's Messages API and OpenAI's Responses and Chat Completions APIs. Setup points Codex and the Claude desktop app at it for you. A request that needs another service's format is translated on the way out and back, tool calls and streaming included.</p>
+      <p>The gateway speaks Anthropic's Messages API and OpenAI's Responses and Chat Completions APIs, and talks to Google's Gemini API for Gemini lines. Setup points Codex and the Claude desktop app at it for you. A request that needs another service's format is translated on the way out and back, tool calls and streaming included.</p>
+      <h3>Cloud sessions and merged chats</h3>
+      <p>Sessions you ran in any Claude account's cloud, and Codex Cloud threads, are copied to your computer as ordinary sessions that Claude Code, Codex and the desktop app open, even from an account at its limit. Work on one repository from several accounts becomes one project with a handoff note, and you can merge chats into one. <a href="guides/import-claude-code-cloud-sessions/">How it works</a>.</p>
+      <h3>Connectors</h3>
+      <p>claude-nonstop signs in to each connector itself, on the service's own page, and the desktop app reaches it through the gateway, which adds the sign-in and renews it. So connectors that won't let the app sign itself in, like GitHub, Gmail and Slack, work too. <a href="guides/claude-desktop-connectors/">How to add them</a>.</p>
     </section>
 
     <section id="works-with" aria-labelledby="works-h">
