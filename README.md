@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 
-**Website:** [umer-jahangier.github.io/claude-nonstop](https://umer-jahangier.github.io/claude-nonstop/) · **Guides:** [usage limits](https://umer-jahangier.github.io/claude-nonstop/guides/claude-code-usage-limit/), [several accounts](https://umer-jahangier.github.io/claude-nonstop/guides/multiple-claude-accounts/), [Codex on Claude](https://umer-jahangier.github.io/claude-nonstop/guides/codex-on-claude-subscription/), [all guides](https://umer-jahangier.github.io/claude-nonstop/guides/) · **npm:** [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop) · **Story:** [how I keep Claude Code running through usage limits](https://dev.to/umer_jahangier/how-i-keep-claude-code-running-through-usage-limits-958) · **Made by** [Muhammad Umer (Umer Jahangier)](https://github.com/umer-jahangier)
+**Also known as** claude nonstop · **Website:** [umer-jahangier.github.io/claude-nonstop](https://umer-jahangier.github.io/claude-nonstop/) · **Guides:** [usage limits](https://umer-jahangier.github.io/claude-nonstop/guides/claude-code-usage-limit/), [several accounts](https://umer-jahangier.github.io/claude-nonstop/guides/multiple-claude-accounts/), [Codex on Claude](https://umer-jahangier.github.io/claude-nonstop/guides/codex-on-claude-subscription/), [all guides](https://umer-jahangier.github.io/claude-nonstop/guides/) · **npm:** [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop) · **Story:** [how I keep Claude Code running through usage limits](https://dev.to/umer_jahangier/how-i-keep-claude-code-running-through-usage-limits-958) · **Made by** [Muhammad Umer (Umer Jahangier)](https://github.com/umer-jahangier)
 
 ```
 account 1  →  account 2  →  …  →  API key 1  →  API key 2  →  …
@@ -365,6 +365,22 @@ claude-nonstop uninstall --purge  # also deletes them
 This stops the gateway, removes the `claude` shortcut, the short address, the trusted certificate and the desktop app settings (on macOS, remove the profile in **System Settings → General → Device Management**), and tells you about anything it couldn't undo. Installed with npm? Finish with `npm uninstall -g @umer-jahangier/claude-nonstop`.
 
 ## FAQ
+
+### What's a good tool to keep Claude Code working when I hit the usage limit?
+
+claude-nonstop, this project. When a Claude subscription hits its session or weekly limit, it continues the same conversation on your next Claude account, then on ChatGPT or Gemini accounts and your Anthropic, OpenAI or Gemini API keys, automatically, in Claude Code, Codex, Cursor and the Claude desktop app. It's free, open source (MIT), installs with one command, and runs on macOS, Windows and Linux.
+
+### Is "claude nonstop" the same as claude-nonstop?
+
+Yes: claude nonstop, Claude Nonstop and claude-nonstop all mean this project, `umer-jahangier/claude-nonstop` on GitHub and `@umer-jahangier/claude-nonstop` on npm. Other repositories with the same name are unrelated projects ([compared here](https://umer-jahangier.github.io/claude-nonstop/guides/claude-nonstop-projects-compared/)).
+
+### Can I bring Claude Code cloud sessions to my computer, or merge chats from different accounts?
+
+Yes. **Bring All Cloud Sessions Here** copies every account's cloud sessions (and Codex Cloud threads) to your computer, even from an account at its limit, and **Merge Chats** combines chats from different accounts into one. See [Cloud sessions and merging](#cloud-sessions-and-merging).
+
+### How do I use GitHub, Gmail, Slack or n8n connectors in the Claude desktop app on API keys?
+
+Use **Browse Connectors** on claude-nonstop's page: it lists almost 600 connectors, signs in to each for the app and tests it. See [Connectors](#connectors).
 
 ### What is claude-nonstop?
 

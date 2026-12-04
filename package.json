@@ -1,7 +1,7 @@
 {
   "name": "@umer-jahangier/claude-nonstop",
   "version": "1.24.6",
-  "description": "Keep Claude Code, Codex and the Claude desktop app working through usage limits: when a subscription hits its session or weekly limit, claude-nonstop moves to your next account, then to your API keys, one by one.",
+  "description": "Keep Claude Code, Codex and the Claude desktop app working through usage limits: when a subscription hits its session or weekly limit, claude-nonstop moves to your next account (Claude, ChatGPT, Gemini), then to your API keys. Also imports cloud sessions, merges chats and adds one-click connectors.",
   "author": {
     "name": "Muhammad Umer (Umer Jahangier)",
     "email": "umer.jahangier@gmail.com",
@@ -41,7 +41,18 @@
     "rate-limit",
     "usage-limit",
     "llm-gateway",
-    "cli"
+    "cli",
+    "claude nonstop",
+    "gemini",
+    "google-gemini",
+    "cursor",
+    "mcp",
+    "mcp-connectors",
+    "claude-code-sessions",
+    "session-import",
+    "account-switcher",
+    "claude-code-multiple-accounts",
+    "n8n"
   ],
   "repository": {
     "type": "git",

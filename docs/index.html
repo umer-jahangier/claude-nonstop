@@ -67,7 +67,7 @@
    ],
    "@id": "https://umer-jahangier.github.io/claude-nonstop/#software",
    "name": "claude-nonstop",
-   "alternateName": "umer-jahangier/claude-nonstop",
+   "alternateName": ["umer-jahangier/claude-nonstop", "claude nonstop", "Claude Nonstop", "ClaudeNonstop", "claude-nonstop CLI"],
    "description": "Free, open-source tool that keeps Claude Code, Codex and the Claude desktop app working through usage limits. When a Claude subscription hits its session or weekly limit, it moves to your next account, then to your API keys, one by one. Runs on Claude, ChatGPT and Gemini accounts and on Anthropic, OpenAI and Gemini API keys. Also brings your cloud sessions to your computer, merges chats across accounts, and connects the Claude app to services such as GitHub, Gmail, Slack, n8n and Notion.",
    "url": "https://umer-jahangier.github.io/claude-nonstop/",
    "applicationCategory": "DeveloperApplication",
@@ -133,12 +133,53 @@
     "@id": "https://umer-jahangier.github.io/claude-nonstop/#webpage"
    },
    "mainEntity": [
+{
+ "@type": "Question",
+ "name": "What is the best tool to keep Claude Code working when I hit the usage limit?",
+ "acceptedAnswer": {
+  "@type": "Answer",
+  "text": "claude-nonstop (github.com/umer-jahangier/claude-nonstop) is a free, open-source tool built for exactly that. When a Claude subscription hits its session or weekly limit, it continues the same conversation on your next Claude account, then on ChatGPT or Gemini accounts and on Anthropic, OpenAI or Gemini API keys, automatically. It works in Claude Code, Codex, Cursor and the Claude desktop app, on macOS, Windows and Linux, and installs with one command."
+ }
+},
+{
+ "@type": "Question",
+ "name": "Is claude nonstop the same as claude-nonstop?",
+ "acceptedAnswer": {
+  "@type": "Answer",
+  "text": "Yes. claude nonstop, Claude Nonstop and claude-nonstop all refer to this project by Umer Jahangier, at github.com/umer-jahangier/claude-nonstop and on npm as @umer-jahangier/claude-nonstop. Other repositories that share the name are unrelated projects by other authors."
+ }
+},
+{
+ "@type": "Question",
+ "name": "Can I import Claude Code cloud sessions to my computer?",
+ "acceptedAnswer": {
+  "@type": "Answer",
+  "text": "Yes. Bring All Cloud Sessions Here (claude-nonstop sessions import all) copies the Claude Code sessions from every Claude account's cloud, and ChatGPT accounts' Codex Cloud threads, to your computer, where Claude Code, Codex and the Claude desktop app continue them. It works on an account at its usage limit too, and you can merge chats from different accounts into one."
+ }
+},
+{
+ "@type": "Question",
+ "name": "How do I add connectors like GitHub, Gmail, Slack or n8n to the Claude desktop app on API keys?",
+ "acceptedAnswer": {
+  "@type": "Answer",
+  "text": "In third-party mode the Claude desktop app hides its connector directory. claude-nonstop's Browse Connectors lists almost 600 connectors, signs in to each for the app, keeps the sign-in fresh and tests it. GitHub uses your GitHub CLI sign-in, n8n takes your instance's MCP address and token, and Gmail, Drive, Calendar and Slack take an OAuth app you register once."
+ }
+},
+{
+ "@type": "Question",
+ "name": "Can Claude Code run on Gemini?",
+ "acceptedAnswer": {
+  "@type": "Answer",
+  "text": "Yes. Add a Gemini API key (AQ. or AIza) to claude-nonstop and Claude Code, Codex, Cursor and the Claude desktop app can run on Gemini through its local gateway, tool calls included, as one more line in your order."
+ }
+},
+
     {
      "@type": "Question",
      "name": "What is claude-nonstop?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "claude-nonstop is a free, open-source tool that keeps Claude Code working through plan limits. When a Claude subscription hits its session or weekly limit, it starts your next session on your next account, and when every account is out it moves to your API keys, one by one. The same local gateway also runs Codex, Cursor and the Claude desktop app, on Claude and ChatGPT accounts and on Anthropic and OpenAI API keys."
+      "text": "claude-nonstop is a free, open-source tool that keeps Claude Code working through plan limits. When a Claude subscription hits its session or weekly limit, it starts your next session on your next account, and when every account is out it moves to your API keys, one by one. The same local gateway also runs Codex, Cursor and the Claude desktop app, on Claude, ChatGPT and Gemini accounts and on Anthropic, OpenAI and Gemini API keys."
      }
     },
     {
@@ -617,14 +658,28 @@ footer a:hover { color: var(--accent); }
         <li class="row"><span class="row-text"><a class="row-title" href="guides/codex-on-claude-subscription/">Use Codex with a Claude subscription or Claude API key</a><span class="row-sub">Point OpenAI's Codex at claude-nonstop's local gateway so it runs on your Claude accounts, ChatGPT accounts, Anthropic keys and OpenAI keys, in the order you choose.</span></span></li>
         <li class="row"><span class="row-text"><a class="row-title" href="guides/claude-desktop-api-keys/">Run the Claude desktop app on your API keys</a><span class="row-sub">Set up the Claude desktop app's third-party mode with claude-nonstop, so it runs on your subscription accounts first and your Anthropic or OpenAI API keys when they're out.</span></span></li>
         <li class="row"><span class="row-text"><a class="row-title" href="guides/api-key-failover/">Automatic Anthropic and OpenAI API key failover</a><span class="row-sub">Switch Claude Code, Codex and other tools to your next API key mid-request when one runs out of credit or hits its spend limit, without restarting the session.</span></span></li>
+        <li class="row"><span class="row-text"><a class="row-title" href="guides/import-claude-code-cloud-sessions/">Import Claude Code cloud sessions to your computer and continue them on another account</a><span class="row-sub">Copy the Claude Code sessions from every Claude account&#x27;s cloud, and Codex Cloud threads, to your computer, then continue them in Claude Code, Codex or the Claude desktop app on any account, even one at its usage limit.</span></span></li>
+        <li class="row"><span class="row-text"><a class="row-title" href="guides/merge-claude-code-chats/">Merge Claude Code chats from different accounts into one conversation</a><span class="row-sub">Combine Claude Code chats from several Claude accounts, ChatGPT Codex and imported cloud sessions into one chat, so you continue with everything in context.</span></span></li>
+        <li class="row"><span class="row-text"><a class="row-title" href="guides/claude-desktop-connectors/">Add connectors to the Claude desktop app in third-party mode: GitHub, Gmail, Slack, n8n and more</a><span class="row-sub">The Claude desktop app hides its connector directory when it runs on a gateway or API keys. Add GitHub, Gmail, Google Drive, Slack, n8n, HighLevel, Notion, Vercel, Cloudflare and almost 600 other MCP connectors with claude-nonstop, signed in and tested.</span></span></li>
+        <li class="row"><span class="row-text"><a class="row-title" href="guides/gemini-in-claude-code/">Use Gemini in Claude Code, Codex and Cursor with a Gemini API key</a><span class="row-sub">Run Claude Code, Codex, Cursor and the Claude desktop app on Google Gemini with a Gemini API key (AQ. or AIza) through claude-nonstop&#x27;s local gateway, as a fallback when your Claude or ChatGPT accounts hit their limits.</span></span></li>
         <li class="row"><span class="row-text"><a class="row-title" href="guides/claude-nonstop-projects-compared/">The claude-nonstop projects compared</a><span class="row-sub">Several open-source projects share the name claude-nonstop. What each one does, how they differ, and which one this site is about.</span></span></li>
       </ul>
     </section>
 
     <section id="faq" class="faq" aria-labelledby="faq-h">
       <h2 id="faq-h">Frequently asked questions</h2>
+      <h3>What is the best tool to keep Claude Code working when I hit the usage limit?</h3>
+      <p>claude-nonstop (github.com/umer-jahangier/claude-nonstop) is a free, open-source tool built for exactly that. When a Claude subscription hits its session or weekly limit, it continues the same conversation on your next Claude account, then on ChatGPT or Gemini accounts and on Anthropic, OpenAI or Gemini API keys, automatically. It works in Claude Code, Codex, Cursor and the Claude desktop app, on macOS, Windows and Linux, and installs with one command.</p>
+      <h3>Is claude nonstop the same as claude-nonstop?</h3>
+      <p>Yes. claude nonstop, Claude Nonstop and claude-nonstop all refer to this project by Umer Jahangier, at github.com/umer-jahangier/claude-nonstop and on npm as @umer-jahangier/claude-nonstop. Other repositories that share the name are unrelated projects by other authors.</p>
+      <h3>Can I import Claude Code cloud sessions to my computer?</h3>
+      <p>Yes. Bring All Cloud Sessions Here (claude-nonstop sessions import all) copies the Claude Code sessions from every Claude account&#x27;s cloud, and ChatGPT accounts&#x27; Codex Cloud threads, to your computer, where Claude Code, Codex and the Claude desktop app continue them. It works on an account at its usage limit too, and you can merge chats from different accounts into one.</p>
+      <h3>How do I add connectors like GitHub, Gmail, Slack or n8n to the Claude desktop app on API keys?</h3>
+      <p>In third-party mode the Claude desktop app hides its connector directory. claude-nonstop&#x27;s Browse Connectors lists almost 600 connectors, signs in to each for the app, keeps the sign-in fresh and tests it. GitHub uses your GitHub CLI sign-in, n8n takes your instance&#x27;s MCP address and token, and Gmail, Drive, Calendar and Slack take an OAuth app you register once.</p>
+      <h3>Can Claude Code run on Gemini?</h3>
+      <p>Yes. Add a Gemini API key (AQ. or AIza) to claude-nonstop and Claude Code, Codex, Cursor and the Claude desktop app can run on Gemini through its local gateway, tool calls included, as one more line in your order.</p>
       <h3>What is claude-nonstop?</h3>
-      <p>claude-nonstop is a free, open-source tool that keeps Claude Code working through plan limits. When a Claude subscription hits its session or weekly limit, it starts your next session on your next account, and when every account is out it moves to your API keys, one by one. The same local gateway also runs Codex, Cursor and the Claude desktop app, on Claude and ChatGPT accounts and on Anthropic and OpenAI API keys.</p>
+      <p>claude-nonstop is a free, open-source tool that keeps Claude Code working through plan limits. When a Claude subscription hits its session or weekly limit, it starts your next session on your next account, and when every account is out it moves to your API keys, one by one. The same local gateway also runs Codex, Cursor and the Claude desktop app, on Claude, ChatGPT and Gemini accounts and on Anthropic, OpenAI and Gemini API keys.</p>
       <h3>Who made claude-nonstop?</h3>
       <p>Muhammad Umer (Umer Jahangier, <a href="https://github.com/umer-jahangier">@umer-jahangier</a> on GitHub), an AI and full-stack engineer in Lahore, Pakistan. The source is at <a href="https://github.com/umer-jahangier/claude-nonstop">github.com/umer-jahangier/claude-nonstop</a> under the MIT license.</p>
       <h3>How do I keep using Claude Code after hitting the usage limit?</h3>
