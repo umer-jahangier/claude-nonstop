@@ -2,7 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
-## [1.24.6](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.6) · 2026-12-01
+## [1.24.7](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.7) · 2026-12-05
+
+- New guides on the website: importing Claude Code cloud sessions, merging chats, connectors in the Claude desktop app, and Gemini in Claude Code. The package description and keywords cover Gemini, connectors and cloud sessions. No change to how claude-nonstop works.
+
+(https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.6) · 2026-12-01
 
 - When a conversation moves to another account at a limit, it keeps the model and permission mode it had. It used to reopen with only the options it was started with, so a model picked with `/model` or a mode switched with Shift+Tab was lost, and the new account's own defaults applied (its default model, and Manual permissions).
 
