@@ -154,7 +154,7 @@ function snapshot(ctx) {
     // Your relay order, accounts and keys mixed, as "account:<id>" / "key:<id>".
     order: relay.lines(cfg, v.keys).map((l) => relay.lineId(l.type, l.item.id)),
     pinned: cfg.pinned || null,
-    settings: { cooldownMinutes: cfg.cooldownMinutes, accountRecheckMinutes: cfg.accountRecheckMinutes, models: cfg.models, modelChoices: modelChoices(cfg, s), codexAuthFound: Boolean(openaiAuth.readCodexAuth()), geminiCliFound: Boolean(require('./google-auth').readGeminiCli()), desktopStrictSandbox: Boolean(cfg.desktopStrictSandbox), desktopConnectors: (cfg.desktopConnectors || []).map((e) => ({ ...e, signIn: require('./connectorcatalog').describeAuth(e, v) })), desktopAccount: cfg.desktopAccount || 'default', desktopAlerts: cfg.desktopAlerts !== false },
+    settings: { cooldownMinutes: cfg.cooldownMinutes, accountRecheckMinutes: cfg.accountRecheckMinutes, models: cfg.models, modelChoices: modelChoices(cfg, s), codexAuthFound: Boolean(openaiAuth.readCodexAuth()), geminiCliFound: Boolean(require('./google-auth').readGeminiCli()), desktopStrictSandbox: Boolean(cfg.desktopStrictSandbox), desktopSsh: cfg.desktopSsh !== false, desktopConnectors: (cfg.desktopConnectors || []).map((e) => ({ ...e, signIn: require('./connectorcatalog').describeAuth(e, v) })), desktopAccount: cfg.desktopAccount || 'default', desktopAlerts: cfg.desktopAlerts !== false },
     traffic: events.stats(),
     shell: shell.status(),
     service: service.status(),
@@ -567,6 +567,7 @@ function editSettings(body) {
       }
     }
     if (typeof body.desktopStrictSandbox === 'boolean') c.desktopStrictSandbox = body.desktopStrictSandbox;
+    if (typeof body.desktopSsh === 'boolean') c.desktopSsh = body.desktopSsh;
     if (typeof body.desktopAlerts === 'boolean') c.desktopAlerts = body.desktopAlerts;
     if (body.desktopAccount !== undefined) {
       if (!c.accounts.some((a) => a.id === body.desktopAccount)) throw httpError(400, 'That account no longer exists.');

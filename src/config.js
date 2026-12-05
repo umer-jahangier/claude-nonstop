@@ -14,6 +14,7 @@ const DEFAULTS = {
   probeModel: 'claude-haiku-5-5', // cheapest model, used for the 1-token key checks
   upstream: 'https://api.anthropic.com',
   autoUpdate: true, // the gateway installs new releases by itself
+  desktopSsh: true, // the desktop app's SSH sessions (sshHostAllowlist ['*']); off sets []
   desktopStrictSandbox: false, // keep the desktop app's Code sessions to an allowlist of sites
   desktopConnectors: [], // MCP servers the desktop app lists as connectors in third-party mode
   desktopAccount: 'default', // the account the desktop app signs in to with Claude.ai

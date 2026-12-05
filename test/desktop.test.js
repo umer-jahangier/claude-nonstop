@@ -15,6 +15,9 @@ const v = { gatewayToken: 'cn_test' };
 test("the desktop app's Code sessions aren't held to strict sandbox mode unless you ask", () => {
   assert.equal(desktop.settings({ port: 43117 }, v).coworkEgressAllowedHosts, '["*"]');
   assert.equal('coworkEgressAllowedHosts' in desktop.settings({ port: 43117, desktopStrictSandbox: true }, v), false);
+  // SSH sessions: on (any host) unless turned off.
+  assert.equal(desktop.settings({ port: 43117 }, v).sshHostAllowlist, '["*"]');
+  assert.equal(desktop.settings({ port: 43117, desktopSsh: false }, v).sshHostAllowlist, '[]');
 });
 
 test('the built-in browser and desktop extensions stay on in third-party mode', () => {

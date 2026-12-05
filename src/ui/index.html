@@ -1395,7 +1395,8 @@ function renderSettings() {
   const desktopAccount = S.accounts.find((a) => a.id === S.settings.desktopAccount);
   $('#desktop-prefs').innerHTML = `<li class="row"><span class="row-text"><span class="row-title">Claude.ai account</span><span class="row-why">The account the desktop app signs in to. claude-nonstop watches it to say when to switch.</span></span><button class="btn" type="button" data-act="desktop-account-menu" data-fk="desktop-account" aria-haspopup="menu" aria-expanded="false" aria-label="The desktop app's Claude.ai account: ${esc(desktopAccount ? desktopAccount.label : 'none')}">${esc(desktopAccount ? desktopAccount.label : 'Choose…')}</button></li>`
     + `<li class="row"><span class="row-text"><span class="row-title">Switch alerts</span><span class="row-why">${alertsOn ? 'Tells you here and with a notification when that account hits its limit, and when it has usage again.' : 'Off: no advice on when to switch the desktop app.'}</span></span><button class="switch" type="button" role="switch" aria-checked="${alertsOn}" data-act="toggle-desktop-alerts" data-fk="desktop-alerts" aria-label="Switch alerts for the desktop app"></button></li>`
-    + `<li class="row"><span class="row-text"><span class="row-title">Strict sandbox</span><span class="row-why">${strict ? 'Code sessions in the desktop app can reach only the sites the app allows.' : 'Code sessions in the desktop app can reach any site.'}</span></span><button class="switch" type="button" role="switch" aria-checked="${strict}" data-act="toggle-strict-sandbox" data-fk="strict-sandbox" aria-label="Strict sandbox for the desktop app"></button></li>`;
+    + `<li class="row"><span class="row-text"><span class="row-title">Strict sandbox</span><span class="row-why">${strict ? 'Code sessions in the desktop app can reach only the sites the app allows.' : 'Code sessions in the desktop app can reach any site.'}</span></span><button class="switch" type="button" role="switch" aria-checked="${strict}" data-act="toggle-strict-sandbox" data-fk="strict-sandbox" aria-label="Strict sandbox for the desktop app"></button></li>`
+    + `<li class="row"><span class="row-text"><span class="row-title">SSH sessions</span><span class="row-why">${S.settings.desktopSsh ? 'The desktop app can open Code sessions on your servers over SSH (Environment → SSH). For them to reach the gateway, run <code>claude-nonstop ssh add &lt;host&gt;</code> once per server.' : 'Off: the desktop app offers no SSH sessions.'}</span></span><button class="switch" type="button" role="switch" aria-checked="${S.settings.desktopSsh}" data-act="toggle-desktop-ssh" data-fk="desktop-ssh" aria-label="SSH sessions in the desktop app"></button></li>`;
   $('#setup-facts').innerHTML = facts.map(([title, value, sub]) => `<li class="row"><span class="row-text"><span class="row-title">${esc(title)}</span><span class="row-why">${sub}</span></span><span class="fact-val">${value}</span></li>`).join('');
 }
 
@@ -3326,6 +3327,14 @@ const actions = {
     await api('PATCH', `/api/accounts/${id}`, { enabled: !a.enabled });
     await refresh();
     toast(a.enabled ? `${a.label} is paused. It stays signed in but isn't used.` : `${a.label} is back in use.`);
+  },
+  'toggle-desktop-ssh': async (id, el) => {
+    const on = !S.settings.desktopSsh;
+    el.setAttribute('aria-checked', String(on));
+    await api('PATCH', '/api/settings', { desktopSsh: on });
+    await refresh();
+    toast(S.desktop.installed ? `SSH sessions ${on ? 'on' : 'off'}. Updating the desktop app's settings: approve the change if asked, then reopen the app.` : 'Saved. It applies when the desktop app is set up.');
+    if (S.desktop.installed) { await api('POST', '/api/desktop/auto'); await refresh(); }
   },
   'toggle-strict-sandbox': async (id, el) => {
     const on = !S.settings.desktopStrictSandbox;

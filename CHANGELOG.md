@@ -2,7 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
-## [1.24.7](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.7) · 2026-12-05
+## [1.24.8](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.8) · 2026-12-05
+
+- **SSH sessions in the desktop app are on.** In third-party mode the app keeps SSH off ("Your organization hasn't turned on SSH sessions") until its settings allow some hosts; claude-nonstop now allows any host, as on a normal install. **Settings → SSH sessions** turns them off or back on. For a session on a server to reach the gateway, run `claude-nonstop ssh add <host>` once for that server.
+
+(https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.7) · 2026-12-05
 
 - New guides on the website: importing Claude Code cloud sessions, merging chats, connectors in the Claude desktop app, and Gemini in Claude Code. The package description and keywords cover Gemini, connectors and cloud sessions. No change to how claude-nonstop works.
 

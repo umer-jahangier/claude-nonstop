@@ -43,6 +43,9 @@ function settings(cfg, v) {
     // sandbox mode) unless this list contains "*". This is your own computer, so by default
     // sessions reach any site, as in a normal install. Settings → Strict sandbox restores it.
     ...(cfg.desktopStrictSandbox ? {} : { coworkEgressAllowedHosts: JSON.stringify(['*']) }),
+    // Third-party mode keeps SSH sessions off until this lists the hosts allowed. On by
+    // default: any host, as on a normal install. Settings → SSH sessions turns it off ([]).
+    sshHostAllowlist: JSON.stringify(cfg.desktopSsh === false ? [] : ['*']),
     // Third-party mode leaves the built-in browser and desktop extensions off unless they
     // are switched on, so Code sessions get the same browser pane and extensions as before.
     builtinBrowserEnabled: 'true',
@@ -101,7 +104,7 @@ function connector(name, url, { oauth = true, token = false, tokenFrom = null, t
 }
 
 // Every key claude-nonstop may write, so one it no longer wants is removed, not left behind.
-const MANAGED_KEYS = ['inferenceProvider', 'inferenceGatewayBaseUrl', 'inferenceGatewayApiKey', 'inferenceGatewayAuthScheme', 'claudeAiImport', 'coworkEgressAllowedHosts', 'builtinBrowserEnabled', 'isDesktopExtensionEnabled', 'allowedPluginMarketplaces', 'managedMcpServers'];
+const MANAGED_KEYS = ['inferenceProvider', 'inferenceGatewayBaseUrl', 'inferenceGatewayApiKey', 'inferenceGatewayAuthScheme', 'claudeAiImport', 'coworkEgressAllowedHosts', 'builtinBrowserEnabled', 'isDesktopExtensionEnabled', 'allowedPluginMarketplaces', 'managedMcpServers', 'sshHostAllowlist'];
 
 // A copy of the settings as JSON, for typing into the app's window by hand if ever needed.
 function write(cfg, v) {
