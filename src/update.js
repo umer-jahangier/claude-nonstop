@@ -72,9 +72,28 @@ function isNewer(candidate, current) {
   return false;
 }
 
+// The newest release from github.com itself rather than its API: the releases/latest page
+// redirects to the tag, and a release's files have fixed addresses. Used when the API refuses
+// (it allows 60 requests an hour per network, which a shared or busy network uses up).
+async function latestFromSite() {
+  const r = await request(`https://github.com/${REPO}/releases/latest`, { headers: { 'user-agent': 'claude-nonstop' }, timeoutMs: 15000 });
+  const tag = ((r.headers && r.headers.location) || '').split('/tag/')[1];
+  if (!tag || !/^v?\d+\.\d+\.\d+$/.test(tag)) return null;
+  const version = tag.replace(/^v/, '');
+  const file = (name) => `https://github.com/${REPO}/releases/download/${tag}/${name}`;
+  return { tag, version, tarball: file(assetName(version)), signature: file(`${assetName(version)}.sig`) };
+}
+
 async function latestRelease() {
   const r = await request(releasesUrl(), { headers: { 'user-agent': 'claude-nonstop', accept: 'application/vnd.github+json' }, timeoutMs: 15000 });
-  if (r.status !== 200) return null;
+  if (r.status !== 200) {
+    if (process.env.CLAUDE_NONSTOP_RELEASES_URL) return null;
+    const viaSite = await latestFromSite();
+    if (viaSite) return viaSite;
+    const err = new Error(r.status === 403 || r.status === 429 ? "GitHub isn't answering update checks from this network right now (rate limited); try again in an hour" : `couldn't reach GitHub to check for updates (${r.status ? `HTTP ${r.status}` : String(r.body || 'no answer').slice(0, 120)})`);
+    err.checkFailed = true;
+    throw err;
+  }
   try {
     const json = JSON.parse(r.body);
     const tag = json.tag_name;

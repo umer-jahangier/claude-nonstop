@@ -728,7 +728,13 @@ function shellCommand(args = []) {
 // ---------------------------------------------------------------- update
 
 async function updateCommand() {
-  const result = await require('./update').checkAndInstall();
+  let result;
+  try {
+    result = await require('./update').checkAndInstall();
+  } catch (err) {
+    say(`couldn't update: ${err.message}. You're on ${require('../package.json').version}.`);
+    return 1;
+  }
   if (!result.updated) {
     out(result.note || `claude-nonstop ${result.version} is the latest version.`);
     return 0;

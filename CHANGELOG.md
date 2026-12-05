@@ -2,7 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
-## [1.24.8](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.8) · 2026-12-05
+## [1.24.9](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.9) · 2026-12-05
+
+- **Updates no longer stall on a busy network.** GitHub's API answers only 60 requests an hour per network; once a network had used them up, `claude-nonstop update` and the hourly check said "already the latest version" and stayed put. They now read the latest release from github.com directly when the API refuses (the same signed files, checked the same way), and say so plainly if GitHub can't be reached at all.
+
+(https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.8) · 2026-12-05
 
 - **SSH sessions in the desktop app are on.** In third-party mode the app keeps SSH off ("Your organization hasn't turned on SSH sessions") until its settings allow some hosts; claude-nonstop now allows any host, as on a normal install. **Settings → SSH sessions** turns them off or back on. For a session on a server to reach the gateway, run `claude-nonstop ssh add <host>` once for that server.
 
