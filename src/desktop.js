@@ -58,7 +58,7 @@ function settings(cfg, v) {
     // The app re-fetches both by itself.
     allowedPluginMarketplaces: JSON.stringify([OFFICIAL_MARKETPLACE, CONNECTOR_MARKETPLACE]),
     // Connectors added with `claude-nonstop connectors add` show for everyone, always.
-    ...(connectors(cfg).length ? { managedMcpServers: JSON.stringify(connectors(cfg).map((e) => appEntry(e, cfg))) } : {}),
+    ...(connectors(cfg).length ? { managedMcpServers: JSON.stringify(connectors(cfg).map((e) => appEntry(e, cfg)).filter(Boolean)) } : {}),
   };
 }
 
@@ -73,7 +73,71 @@ const connectors = (cfg) => (Array.isArray(cfg.desktopConnectors) ? cfg.desktopC
 // connectors headers <name>`, so no token sits in the app's settings. Servers known to take a
 // token (GitHub's) are handled that way even when they were added as plain OAuth, which they
 // don't support.
+// The command line of a connector that runs on this computer, built when the app's settings
+// are written, from claude-nonstop's own Node (so an update keeps it pointing at the right
+// place). Chrome DevTools MCP attaches to the Chrome you're running (--autoConnect), which
+// asks you once in Chrome; usage statistics, CrUX lookups and update checks are off.
+function localCommand(e) {
+  if (e.local !== 'chrome-devtools') return null;
+  const npx = process.platform === 'win32'
+    ? path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js')
+    : path.join(path.dirname(path.dirname(process.execPath)), 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js');
+  return {
+    command: process.execPath,
+    args: [npx, '--yes', 'chrome-devtools-mcp@latest', '--autoConnect', '--no-usage-statistics', '--no-performance-crux'],
+    env: { CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: '1', PATH: [path.dirname(process.execPath), process.env.PATH || ''].filter(Boolean).join(path.delimiter) },
+  };
+}
+
+// Starts a local connector the way the app will and asks it for its tools.
+function probeLocal(e) {
+  const c = localCommand(e);
+  if (!c) return Promise.resolve({ ok: false, why: 'unknown local connector' });
+  return new Promise((resolve) => {
+    const { spawn } = require('child_process');
+    const child = spawn(c.command, c.args, { env: { ...process.env, ...c.env }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    let buf = '';
+    let done = false;
+    const finish = (r) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        child.kill();
+      } catch {}
+      resolve(r);
+    };
+    const timer = setTimeout(() => finish({ ok: false, why: 'it took too long to start (the first start downloads it)' }), 180000);
+    const send = (m) => child.stdin.write(`${JSON.stringify(m)}\n`);
+    child.on('error', (err) => finish({ ok: false, why: err.message }));
+    child.on('exit', (code) => finish({ ok: false, why: `it stopped (exit ${code})` }));
+    child.stdout.on('data', (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        let m;
+        try {
+          m = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (m.id === 1) {
+          send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+          send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+        } else if (m.id === 2) finish(m.result ? { ok: true, tools: (m.result.tools || []).length } : { ok: false, why: (m.error && m.error.message) || 'no tools' });
+      }
+    });
+    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-nonstop', version: '1' } } });
+  });
+}
+
 function appEntry(e, cfg) {
+  if (e.transport === 'stdio') {
+    const c = localCommand(e);
+    return c ? { name: e.name, transport: 'stdio', ...c, startupTimeoutSec: 180 } : null;
+  }
   const cat = require('./connectorcatalog');
   if (cat.authOf(e) !== 'none') {
     const via = cat.viaGateway(e);
@@ -321,4 +385,4 @@ function reveal(file = paths.DESKTOP_CONFIG) {
   return { ok: true };
 }
 
-module.exports = { settings, connector, appEntry, userPolicy, write, status, reveal, STEPS, appInstalled, appRunning, applied, managedChange, managedRemoval, macProfile, PROFILE };
+module.exports = { settings, connector, appEntry, localCommand, probeLocal, userPolicy, write, status, reveal, STEPS, appInstalled, appRunning, applied, managedChange, managedRemoval, macProfile, PROFILE };

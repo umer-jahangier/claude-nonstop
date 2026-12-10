@@ -147,3 +147,16 @@ test("a token connector's account is replaced in place, and a second n8n gets it
   assert.throws(() => cat.replaceToken('n8n', { token: '' }), /new access token/);
   config.update((c) => (c.desktopConnectors = []));
 });
+
+test('Chrome is a local connector the app starts itself, attached to your own Chrome', async () => {
+  const cat = require('../src/connectorcatalog');
+  const e = await cat.add({ slug: 'chrome' });
+  assert.deepEqual(e, { name: 'Chrome', transport: 'stdio', local: 'chrome-devtools' });
+  assert.equal(cat.describeAuth(e, vault.load()), 'local');
+  const app = JSON.parse(require('../src/desktop').settings(config.load(), vault.loadWithTokens()).managedMcpServers).find((x) => x.name === 'Chrome');
+  assert.equal(app.transport, 'stdio');
+  assert.equal(app.command, process.execPath);
+  assert.ok(app.args.includes('chrome-devtools-mcp@latest') && app.args.includes('--autoConnect') && app.args.includes('--no-usage-statistics'));
+  assert.equal(app.url, undefined);
+  config.update((c) => (c.desktopConnectors = []));
+});

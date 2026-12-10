@@ -22,6 +22,7 @@ const { carriesCredential } = require('./connectorcheck');
 const GOOGLE_HELP = 'One Google OAuth app serves Gmail, Drive and Calendar. In console.cloud.google.com: pick or create a project; enable the Gmail, Google Drive and Google Calendar APIs; under Google Auth Platform set up the consent screen and add your address as a test user; then Clients → Create client → Desktop app. Paste its client ID and secret here.';
 
 const FEATURED = [
+  { slug: 'chrome', name: 'Chrome', description: 'Your own Chrome, with your logins: Claude opens pages, clicks, fills forms and reads them there. Google\'s Chrome DevTools MCP, run on this computer', author: 'Google', url: null, auth: 'none', local: 'chrome-devtools', setupHint: 'In Chrome, open chrome://inspect/#remote-debugging and turn on remote debugging. The first time Claude uses it, Chrome asks you to allow the connection.', categories: ['developer-tools', 'productivity'] },
   { slug: 'github', name: 'GitHub', description: 'Repositories, issues, pull requests, Actions and code search', author: 'GitHub', url: 'https://api.githubcopilot.com/mcp/', auth: 'token', tokenFrom: 'gh', tokenLabel: 'GitHub personal access token', tokenHint: 'Create one at github.com/settings/personal-access-tokens. Signed in to the GitHub CLI (gh auth login)? Leave this empty: your sign-in is used.', categories: ['developer-tools'] },
   { slug: 'gmail', name: 'Gmail', description: 'Search, read, draft and organise email (Google\'s official server)', author: 'Google', url: 'https://gmailmcp.googleapis.com/mcp/v1', auth: 'oauth-client', clientIssuer: 'https://accounts.google.com/', clientHelp: GOOGLE_HELP, clientUrl: 'https://console.cloud.google.com/auth/clients', categories: ['communication', 'productivity'] },
   { slug: 'google-drive', name: 'Google Drive', description: 'Find, read and create files in Drive (Google\'s official server)', author: 'Google', url: 'https://drivemcp.googleapis.com/mcp/v1', auth: 'oauth-client', clientIssuer: 'https://accounts.google.com/', clientHelp: GOOGLE_HELP, clientUrl: 'https://console.cloud.google.com/auth/clients', categories: ['productivity'] },
@@ -51,7 +52,7 @@ function catalog() {
     seen.add(k);
     if (c.url) seen.add(c.url);
     const { slug, name, description = '', author = '', url, auth, categories = [] } = c;
-    out.push({ slug, name, description, author, url, transport: c.transport || 'http', auth, categories, featured: FEATURED.includes(c), ...Object.fromEntries(['multi', 'tokenFrom', 'tokenLabel', 'tokenHint', 'askUrl', 'urlLabel', 'urlHint', 'clientIssuer', 'clientHelp', 'clientUrl'].filter((x) => c[x] !== undefined).map((x) => [x, c[x]])) });
+    out.push({ slug, name, description, author, url, transport: c.transport || 'http', auth, categories, featured: FEATURED.includes(c), ...Object.fromEntries(['local', 'setupHint', 'multi', 'tokenFrom', 'tokenLabel', 'tokenHint', 'askUrl', 'urlLabel', 'urlHint', 'clientIssuer', 'clientHelp', 'clientUrl'].filter((x) => c[x] !== undefined).map((x) => [x, c[x]])) });
   }
   return out;
 }
@@ -100,7 +101,7 @@ const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 // How a saved connector signs in: 'token', 'oauth' (signed in here) or 'none'. Entries from
 // before claude-nonstop signed in itself say `oauth: true`.
 function authOf(entry) {
-  if (!entry) return 'none';
+  if (!entry || entry.transport === 'stdio') return 'none';
   if (entry.auth === 'token' || tokenServerFor(entry.url)) return 'token';
   if (entry.auth === 'oauth' || entry.oauth) return 'oauth';
   return 'none';
@@ -147,6 +148,8 @@ async function add({ slug, name, url, token, client, noAuth = false, oauth = fal
       if (!token && !tokenFor(entry, null)) throw fail(`${c.name} signs in with an access token. ${c.tokenHint || 'Paste one to add it.'}`, 'needs-token');
       return saveEntry(entry, token);
     }
+    // A server that runs on this computer (Chrome DevTools MCP): the app starts it itself.
+    if (c.local) return saveEntry({ name: c.name, transport: 'stdio', local: c.local }, null);
     if (c.auth === 'none') return saveEntry(desktop.connector(c.name, address, { oauth: false, transport: c.transport }), null);
     if (c.auth === 'oauth-client' && !client && !mcpauth.clientFor(c.clientIssuer)) {
       throw fail(`${c.name} needs an OAuth app you register once. ${c.clientHelp || ''}`.trim(), 'needs-client', { redirect: mcpauth.redirectUri(), clientUrl: c.clientUrl });
@@ -258,6 +261,7 @@ function headers(name, { viaGateway: throughGateway = false } = {}) {
 // How a saved connector stands, for listing it: 'none', 'token', 'gh', 'token-missing',
 // 'connected' or 'needs-sign-in'.
 function describeAuth(entry, v) {
+  if (entry.transport === 'stdio') return 'local';
   const a = authOf(entry);
   if (a === 'none') return 'none';
   if (a === 'oauth' && entry.appSignIn) return 'oauth';
@@ -271,6 +275,7 @@ function describeAuth(entry, v) {
 async function test(name) {
   const entry = (require('./config').load().desktopConnectors || []).find((e) => sameName(e.name, name));
   if (!entry) throw new Error(`there is no connector called ${name}`);
+  if (entry.transport === 'stdio') return require('./desktop').probeLocal(entry);
   const auth = authOf(entry) === 'none' ? 'none' : await upstreamAuth(entry, require('./vault').load());
   if (auth === null) return { ok: false, why: authOf(entry) === 'oauth' ? 'not signed in yet' : 'no access token' };
   let r = await require('./mcpauth').probe(entry.url, auth === 'none' ? {} : { authorization: auth });

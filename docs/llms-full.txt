@@ -195,6 +195,7 @@ The desktop app hides its own connector directory and Add button when it runs on
 | Connector | How it connects |
 | --- | --- |
 | HighLevel (GHL), Vercel, Cloudflare, Notion, Linear, Canva, Stripe, Supabase, Zapier and most others | Click **Add**, sign in on the service's own page that opens |
+| Chrome | Your own Chrome with your logins, through Google's Chrome DevTools MCP run on this computer. Turn on remote debugging once at `chrome://inspect/#remote-debugging`, then allow the connection when Chrome asks. Use it for sites you're signed in to: the built-in browser can't import Chrome cookies in third-party mode |
 | GitHub | Your GitHub CLI sign-in (`gh auth login`), or a token you paste |
 | n8n | Your instance's MCP server address and token (n8n → Settings → MCP Access); several instances side by side are fine |
 | Gmail, Google Drive, Google Calendar, Slack, HubSpot | These don't let apps register themselves: create an OAuth app once and paste its client ID and secret. The page says how, with the redirect URL to register. One Google app serves all three Google connectors |

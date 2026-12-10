@@ -211,7 +211,7 @@ test('the connector catalog adds with one click, and GitHub signs in with a toke
   try {
     const cat = JSON.parse((await apiCall('GET', '/api/connectors/catalog')).body);
     assert.ok(cat.connectors.length > 300);
-    assert.equal(cat.connectors[0].slug, 'github');
+    assert.deepEqual(cat.connectors.slice(0, 2).map((c) => c.slug), ['chrome', 'github']);
     assert.equal(cat.gh, false);
     const linear = cat.connectors.find((c) => c.name === 'Linear');
     assert.equal((await apiCall('POST', '/api/connectors', { slug: linear.slug })).status, 200);

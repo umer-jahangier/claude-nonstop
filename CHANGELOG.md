@@ -2,7 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
-## [1.24.9](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.9) · 2026-12-05
+## [1.25.0](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.25.0) · 2026-12-11
+
+- **Chrome connector: Claude works in your own Chrome, with your logins.** The desktop app's built-in browser can't import Chrome cookies when it runs on the gateway (the app turns that off in third-party mode). Add **Chrome** from Browse Connectors instead: it runs Google's Chrome DevTools MCP on this computer, attached to the Chrome you're already using, so every site you're signed in to just works, with nothing copied. Turn on remote debugging once at chrome://inspect/#remote-debugging and allow the connection when Chrome asks. Usage statistics and update checks of the server are off.
+
+(https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.24.9) · 2026-12-05
 
 - **Updates no longer stall on a busy network.** GitHub's API answers only 60 requests an hour per network; once a network had used them up, `claude-nonstop update` and the hourly check said "already the latest version" and stayed put. They now read the latest release from github.com directly when the API refuses (the same signed files, checked the same way), and say so plainly if GitHub can't be reached at all.
 
