@@ -78,8 +78,9 @@ function setInUse(line) {
   update((s) => (s.inUse = { line, at: Date.now() }));
 }
 
-// The key the desktop app's requests last went out on, and when. Kept apart from `current`:
-// the desktop app runs only on API keys, whatever line terminal sessions are on.
+// The line (a key or an account) the desktop app's requests last went out on, and when. Kept
+// apart from `current`: the desktop app follows the order on its own, whatever line terminal
+// sessions are on.
 function setDesktop(label, kind = 'key') {
   update((s) => (s.desktop = { label, kind, at: Date.now() }));
 }

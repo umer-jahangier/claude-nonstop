@@ -46,10 +46,15 @@ const SCOPE = [
 ].join(' ');
 const authUrl = () => process.env.CLAUDE_NONSTOP_GOOGLE_AUTH || 'https://accounts.google.com/o/oauth2/v2/auth';
 const tokenUrl = () => process.env.CLAUDE_NONSTOP_GOOGLE_TOKEN || 'https://oauth2.googleapis.com/token';
+// Antigravity's rule for which Code Assist address an account talks to: its first
+// loadCodeAssist goes to the first one; after that an account whose plan is under Google
+// Cloud's terms (paidTier.usesGcpTos) stays there, and every other one (a free, AI Plus or
+// AI Pro Google account) uses the second for everything: setup, its model list, its quota
+// and its messages. The two can differ: the first answers a consumer account's messages
+// with "Resource has been exhausted", and newer models reach the second first.
 const codeAssist = () => process.env.CLAUDE_NONSTOP_CODE_ASSIST || 'https://cloudcode-pa.googleapis.com/v1internal';
-// Antigravity sets an account up on the address above but sends its messages here (the
-// other one answers them with "Resource has been exhausted").
-const codeAssistChat = () => process.env.CLAUDE_NONSTOP_CODE_ASSIST || 'https://daily-cloudcode-pa.googleapis.com/v1internal';
+const codeAssistDaily = () => process.env.CLAUDE_NONSTOP_CODE_ASSIST || 'https://daily-cloudcode-pa.googleapis.com/v1internal';
+const codeAssistChat = (creds) => (creds && creds.gcpTos ? codeAssist() : codeAssistDaily());
 const RENEW_BEFORE_MS = 5 * 60000;
 const MODELS_FRESH_MS = 60 * 60000;
 // Antigravity names itself to Code Assist as antigravity/<version> <os>/<arch>, with Go's
@@ -118,6 +123,7 @@ function credentials(tokens, before = {}) {
     expiresAt: tokens.expires_in ? Date.now() + tokens.expires_in * 1000 : tokens.expiry_date || null,
     projectId: before.projectId || null,
     tier: before.tier || null,
+    ...(before.gcpTos !== undefined ? { gcpTos: before.gcpTos } : {}),
     client: CLIENT,
     refreshedAt: Date.now(),
   };
@@ -152,8 +158,8 @@ async function refresh(accountId) {
 
 // ---------------------------------------------------------------- Code Assist
 
-async function codeAssistCall(method, token, body) {
-  const r = await request(`${codeAssist()}:${method}`, {
+async function codeAssistCall(method, token, body, base = codeAssist()) {
+  const r = await request(`${base}:${method}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'user-agent': userAgent() },
     body: JSON.stringify(body),
@@ -173,6 +179,8 @@ const projectOf = (p) => (typeof p === 'string' ? p : (p && p.id) || null);
 async function setUp(accountId, creds) {
   if (creds.projectId) return creds;
   const load = await codeAssistCall('loadCodeAssist', creds.accessToken, { metadata: meta() });
+  const gcpTos = Boolean(load.paidTier && load.paidTier.usesGcpTos);
+  const base = codeAssistChat({ gcpTos });
   let projectId = projectOf(load.cloudaicompanionProject);
   let tier = (load.paidTier && load.paidTier.name) || (load.currentTier && load.currentTier.name) || null;
   // Google says why a tier is closed to this account.
@@ -185,10 +193,10 @@ async function setUp(accountId, creds) {
       throw new Error(`Google won't serve Gemini to this account without a Google Cloud project of its own: the tier it offers (${t.name || t.id}) needs one with a Gemini Code Assist licence. ${closed ? `${closed} ` : ''}Add a Gemini API key instead (free from aistudio.google.com/apikey).`);
     }
     tier = t.name || tier;
-    let op = await codeAssistCall('onboardUser', creds.accessToken, { tierId: t.id, metadata: meta() });
+    let op = await codeAssistCall('onboardUser', creds.accessToken, { tierId: t.id, metadata: meta() }, base);
     for (let i = 0; !op.done && op.name && i < 12; i++) {
       await new Promise((r) => setTimeout(r, 5000));
-      const r = await request(`${codeAssist()}/${op.name}`, { headers: { authorization: `Bearer ${creds.accessToken}`, 'user-agent': userAgent() }, timeoutMs: 30000 });
+      const r = await request(`${base}/${op.name}`, { headers: { authorization: `Bearer ${creds.accessToken}`, 'user-agent': userAgent() }, timeoutMs: 30000 });
       try {
         op = JSON.parse(r.body);
       } catch {}
@@ -196,9 +204,9 @@ async function setUp(accountId, creds) {
     projectId = projectOf(op.response && op.response.cloudaicompanionProject);
     if (!projectId) throw new Error(`Google didn't set up Gemini for this account.${closed ? ` ${closed}` : ''} Try again in a minute, or add a Gemini API key instead (free from aistudio.google.com/apikey).`);
   }
-  const next = { ...creds, projectId, tier };
+  const next = { ...creds, projectId, tier, gcpTos };
   store(accountId, next);
-  log(`google-auth: ${accountId} uses Code Assist project ${projectId}${tier ? ` (${tier})` : ''}`);
+  log(`google-auth: ${accountId} uses Code Assist project ${projectId}${tier ? ` (${tier})` : ''}${gcpTos ? ', under Google Cloud terms' : ''}`);
   return next;
 }
 
@@ -217,7 +225,7 @@ const servable = (id) => /^(gemini|claude|gpt)/i.test(id) && !NOT_CHAT.test(id);
 const modelCache = new Map(); // account id -> { at, models }
 
 async function availableModels(creds) {
-  const j = await codeAssistCall('fetchAvailableModels', creds.accessToken, { project: creds.projectId });
+  const j = await codeAssistCall('fetchAvailableModels', creds.accessToken, { project: creds.projectId }, codeAssistChat(creds));
   const raw = j.models || {};
   const entries = Array.isArray(raw) ? raw.map((m) => [m.id || m.model || m.name, m]) : Object.entries(raw);
   // Models for images, speech and the like are listed apart; a disabled one isn't on this
@@ -298,7 +306,7 @@ async function quota(creds) {
     for (const m of await availableModels(creds)) if (m.pct !== null) out[m.id] = { pct: m.pct, resetsAt: m.resetsAt };
   } catch {}
   if (Object.keys(out).length) return out;
-  const j = await codeAssistCall('retrieveUserQuota', creds.accessToken, { project: creds.projectId });
+  const j = await codeAssistCall('retrieveUserQuota', creds.accessToken, { project: creds.projectId }, codeAssistChat(creds));
   for (const b of j.buckets || []) {
     if (!b.modelId || typeof b.remainingFraction !== 'number') continue;
     out[b.modelId] = { pct: Math.round((1 - b.remainingFraction) * 100), resetsAt: b.resetTime ? Date.parse(b.resetTime) : null };

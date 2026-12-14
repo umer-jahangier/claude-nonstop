@@ -15,9 +15,11 @@ let fake;
 let api;
 // What the stand-in serves, by key kind or account token: 'ok', 'tool', 'daily' (a key out of
 // its daily quota), 'limit' (an account at its limit), 'nopreview' (no preview models),
-// 'noxhigh' (refuses the Extra high thinking level).
+// 'noxhigh' (refuses the Extra high thinking level), 'busy' (no capacity for the next
+// ctl.busy requests).
 function startFakeGemini() {
   const requests = [];
+  const ctl = { busy: 0 };
   const server = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
@@ -38,6 +40,7 @@ function startFakeGemini() {
       if (kind === 'daily') return json(429, { error: { code: 429, message: 'Quota exceeded for metric generate_content_free_tier_requests, limit: 50 per day', status: 'RESOURCE_EXHAUSTED' } });
       if (kind === 'limit') return json(429, { error: { code: 429, message: 'You have exhausted your capacity on this model. Your quota will reset after 3h.', status: 'RESOURCE_EXHAUSTED' } });
       const level = (((codeAssist ? body.request : body) || {}).generationConfig || {}).thinkingConfig?.thinkingLevel;
+      if (kind === 'busy' && ctl.busy > 0 && ctl.busy--) return json(429, { error: { code: 429, message: 'Resource has been exhausted (e.g. check quota).', status: 'RESOURCE_EXHAUSTED' } });
       if (kind === 'noxhigh' && level === 'xhigh') return json(400, { error: { code: 400, message: 'Thinking level XHIGH is not supported for this model. Please retry with other thinking level.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'nopreview' && /preview/.test(model)) return json(404, { error: { code: 404, message: `models/${model} is not found for API version v1beta`, status: 'NOT_FOUND' } });
       const wrap = (r) => (codeAssist ? { response: r, traceId: 'trace-1' } : r);
@@ -49,7 +52,7 @@ function startFakeGemini() {
       res.end(`data: ${JSON.stringify(wrap(chunk2))}\r\n\r\n`);
     });
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}`, requests, close: () => new Promise((r) => server.close(r)) })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}`, requests, ctl, close: () => new Promise((r) => server.close(r)) })));
 }
 
 before(async () => {
@@ -326,6 +329,69 @@ test("a Google account Code Assist won't serve gets Google's own reason, not a v
   } finally {
     process.env.CLAUDE_NONSTOP_CODE_ASSIST = before;
     srv.close();
+  }
+});
+
+test('a Google account with no capacity just now is asked again, then on another model', async () => {
+  process.env.CLAUDE_NONSTOP_GEMINI_RETRY_MS = '5';
+  try {
+    useLines(['google', 'busy']);
+    fake.ctl.busy = 1;
+    let r = await messages();
+    assert.equal(r.status, 200);
+    const chats = () => fake.requests.filter((q) => /GenerateContent/.test(q.url));
+    assert.equal(chats().length, 2);
+    assert.equal(chats()[0].model, chats()[1].model, 'the same model once more first');
+
+    useLines(['google', 'busy']);
+    fake.ctl.busy = 2;
+    r = await messages();
+    assert.equal(r.status, 200);
+    const sent = chats().map((q) => q.model);
+    assert.equal(sent.length, 3);
+    assert.equal(sent[0], sent[1]);
+    assert.notEqual(sent[2], sent[0], 'then another model');
+
+    // Still no capacity after that: the client is told to retry, as before.
+    useLines(['google', 'busy']);
+    fake.ctl.busy = 10;
+    r = await messages();
+    assert.equal(r.status, 429);
+    assert.equal(chats().length, 4);
+  } finally {
+    fake.ctl.busy = 0;
+    delete process.env.CLAUDE_NONSTOP_GEMINI_RETRY_MS;
+  }
+});
+
+test("a Google account talks to the address Antigravity would: prod only under Google Cloud's terms", async () => {
+  const googleAuth = require('../src/google-auth');
+  const before = process.env.CLAUDE_NONSTOP_CODE_ASSIST;
+  delete process.env.CLAUDE_NONSTOP_CODE_ASSIST;
+  try {
+    assert.equal(googleAuth.codeAssistChat({}), 'https://daily-cloudcode-pa.googleapis.com/v1internal');
+    assert.equal(googleAuth.codeAssistChat({ gcpTos: false }), 'https://daily-cloudcode-pa.googleapis.com/v1internal');
+    assert.equal(googleAuth.codeAssistChat({ gcpTos: true }), 'https://cloudcode-pa.googleapis.com/v1internal');
+    assert.equal(googleAuth.codeAssist(), 'https://cloudcode-pa.googleapis.com/v1internal');
+  } finally {
+    process.env.CLAUDE_NONSTOP_CODE_ASSIST = before;
+  }
+  // Set-up records which: an AI Pro plan isn't under them, a Cloud one is.
+  for (const [paidTier, want] of [[{ id: 'g1-pro-tier', name: 'Google AI Pro' }, false], [{ id: 'standard-tier', usesGcpTos: true }, true]]) {
+    const srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ cloudaicompanionProject: 'p-1', currentTier: { id: 'free-tier', name: 'Antigravity' }, paidTier }));
+    });
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    process.env.CLAUDE_NONSTOP_CODE_ASSIST = `http://127.0.0.1:${srv.address().port}/v1internal`;
+    try {
+      const creds = await googleAuth.setUp(`gem-tos-${want}`, { accessToken: 't', client: 'antigravity' });
+      assert.equal(creds.gcpTos, want);
+      assert.equal(creds.projectId, 'p-1');
+    } finally {
+      process.env.CLAUDE_NONSTOP_CODE_ASSIST = before;
+      srv.close();
+    }
   }
 });
 

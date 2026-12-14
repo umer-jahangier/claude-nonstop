@@ -1119,8 +1119,17 @@ function relayOrder() {
 }
 
 // The key the desktop app's requests go out on: the first usable key in your order.
-const desktopKey = () => relayOrder().find((l) => l.type === 'key' && l.st.ready) || null;
-// Whether the desktop app has been running on API keys lately (the gateway served it).
+// Whether the gateway served the desktop app on an API key lately.
+// What plugging into an account means for the Claude desktop app: its requests through this
+// gateway (its third-party option) follow the plug like everything else; signed in to
+// Claude.ai it doesn't reach the gateway at all.
+const desktopPlugNote = (name) => {
+  const d = S.desktop || {};
+  if (!d.installed) return '.';
+  const served = S.desktopKey && Date.now() - S.desktopKey.at < 24 * 3600000;
+  if (d.automatic || served) return `, and so does the Claude desktop app on its third-party option (this gateway). Signed in to Claude.ai instead, the app stays on that account.`;
+  return `. To use ${name} in the Claude desktop app too, set the app up in Apps and pick its third-party option.`;
+};
 const desktopOnKeys = () => Boolean(S.desktopKey && S.desktopKey.kind !== 'account' && Date.now() - S.desktopKey.at < 30 * 60000);
 
 // The line in use: where requests last actually went out (from sessions or the desktop app),
@@ -1160,10 +1169,12 @@ function renderNow(rel) {
   $('#mode').innerHTML = S.pinned
     ? '<span>Your pick</span><button class="btn" type="button" data-act="unpin" data-fk="unpin">Use Automatic</button>'
     : '<span>Automatic</span>';
-  // The desktop app runs only on API keys, through the gateway, whatever line sessions are on.
+  // The line the gateway last served the desktop app on (its third-party option): an account
+  // or a key, whatever terminal sessions are on.
   const dk = $('#desktop-kv');
   dk.hidden = !(S.desktop && S.desktop.installed);
-  if (!dk.hidden) $('#desktop-line').textContent = desktopOnKeys() ? `${S.desktopKey.label} (API key)` : 'Not on API keys';
+  const dRecent = S.desktopKey && Date.now() - S.desktopKey.at < 30 * 60000;
+  if (!dk.hidden) $('#desktop-line').textContent = !dRecent ? 'Not through this gateway lately' : S.desktopKey.kind === 'account' ? S.desktopKey.label : `${S.desktopKey.label} (API key)`;
 
   const keysOn = S.keys.filter((k) => k.enabled);
   const keysOk = keysOn.filter((k) => keyState(k).ready).length;
@@ -1190,7 +1201,7 @@ function renderAlerts() {
   }
   // When to switch the desktop app between its Claude.ai account and API keys.
   if (S.desktopAdvice) alerts.unshift({ tone: S.desktopAdvice.kind === 'wait' ? 'dead' : 'warn', text: S.desktopAdvice.text });
-  else if (desktopOnKeys() && S.keys.length && !desktopKey()) alerts.push({ tone: 'dead', text: 'The desktop app is on API keys, and none can take its requests right now. Sign in to Claude.ai in the desktop app to use your account there.' });
+  else if (desktopOnKeys() && S.keys.length && !relayOrder().some((l) => l.st.ready)) alerts.push({ tone: 'dead', text: 'The desktop app runs through this gateway, and no line in your order can take its requests right now. Add an account or a key, or sign in to Claude.ai in the desktop app.' });
   if (!S.keys.length) alerts.push({ tone: 'warn', text: 'No API keys yet. When every account hits its limit, sessions have nothing to fall back on.', acts: `<a class="btn" href="${KEYS_URL}" target="_blank" rel="noopener noreferrer">Get a Key${icon('out')}</a><button class="btn primary" type="button" data-act="add-key" data-fk="alert-add-key">Add a Key…</button>` });
   const list = $('#alerts');
   list.hidden = !alerts.length;
@@ -3292,7 +3303,7 @@ const actions = {
       ? `${name} isn't usable right now, so the relay carries on with the next line.`
       : type === 'key'
         ? `Plugged into ${name}. Every gateway request uses it now.`
-        : `Plugged into ${name}. New Claude Code sessions in your terminal start on it. The desktop app runs only on API keys; to use ${name} there, sign in to Claude.ai in the app.`);
+        : `Plugged into ${name}. New Claude Code sessions in your terminal start on it${desktopPlugNote(name)}`);
   },
   unpin: async () => {
     await api('DELETE', '/api/pin');

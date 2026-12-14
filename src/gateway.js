@@ -378,6 +378,10 @@ function asPlainApiBody(body) {
 // remembered (per kind of line and model) so the next request goes straight to that level.
 const GEMINI_LOWER_LEVEL = { max: 'high', xhigh: 'high', medium: 'high', minimal: 'low' };
 const geminiLevelRefused = new Set();
+// How many times a Google account is asked again when it has no capacity just now, and how
+// long it waits before asking the same model again.
+const GEMINI_CAPACITY_TRIES = 3;
+const GEMINI_CAPACITY_WAIT_MS = () => Number(process.env.CLAUDE_NONSTOP_GEMINI_RETRY_MS) || 1500;
 
 function effortFor(provider, parsed, cfg) {
   const effort = cfg.efforts && cfg.efforts[provider.id];
@@ -808,6 +812,9 @@ async function handle(req, res, ctx) {
     let geminiModel = model;
     let geminiAuth = null;
     const geminiFallbacks = [...providers.gemini.fallbackModels];
+    // Times a Google account was asked again after "no capacity just now" (a 429 that isn't
+    // its quota): once the same model after a moment, then the next models it offers.
+    let capacityTries = 0;
     // A Gemini body for a model: plain for the Gemini API, wrapped for Code Assist. A thinking
     // level the model refused before goes a level lower.
     const geminiLevel = (m) => {
@@ -821,7 +828,7 @@ async function handle(req, res, ctx) {
       const req = translate.writeRequest('gemini', parsed, { model: m });
       return Buffer.from(JSON.stringify(geminiAuth.token ? googleAuth.wrap(m, geminiAuth.project, { ...req, sessionId: geminiAuth.session }) : req));
     };
-    const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssistChat()}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
+    const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssistChat(geminiAuth.creds)}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
     // Whatever format it came in, a request to the Codex backend is shaped the same way.
     const chatgptBody = (m) => asResponsesBody(inbound === 'responses' ? lineReq.json : translate.writeRequest('responses', { ...lineReq.parsed, stream: true }, { model: m, store: false, stream: true, includeEncrypted: true }), m, { chatgpt: true });
     if (line.kind === 'account' && provider.id === 'anthropic') {
@@ -841,7 +848,7 @@ async function handle(req, res, ctx) {
         continue;
       }
       creds = r.creds;
-      geminiAuth = { token: creds.accessToken, project: creds.projectId, session: crypto.createHash('sha256').update(`${item.id}:${String(req.headers['x-claude-code-session-id'] || req.headers.session_id || '')}`).digest('hex').slice(0, 32) };
+      geminiAuth = { token: creds.accessToken, creds, project: creds.projectId, session: crypto.createHash('sha256').update(`${item.id}:${String(req.headers['x-claude-code-session-id'] || req.headers.session_id || '')}`).digest('hex').slice(0, 32) };
       // The account serves whatever its model list offers (Claude and GPT-OSS models too): the
       // model asked for when it's there, else the one picked in Settings.
       geminiModel = await googleAuth.pick(item.id, creds, { asked: (cfg.modelAliases || {})[requested] || requested, mapped: model, preferred: cfg.models && cfg.models.gemini });
@@ -934,6 +941,25 @@ async function handle(req, res, ctx) {
           events.emit('switch', { keyId: item.id, label, status: upRes.statusCode, detail });
           upRes = null;
           break;
+        }
+        if (line.kind === 'account' && upRes.statusCode === 429 && !quota429 && capacityTries < GEMINI_CAPACITY_TRIES) {
+          // Antigravity asks again when Google has no capacity for a model just now; so does
+          // this: the same model after a moment, then another model the account offers.
+          capacityTries++;
+          let other = null;
+          if (capacityTries > 1) while (geminiFallbacks.length && (other = geminiFallbacks.shift()) === geminiModel) other = null;
+          const why = providers.gemini.errorMessage(text) || 'HTTP 429';
+          if (other) {
+            log(`gateway: ${label}: Google has no capacity for ${geminiModel} just now (${why}); sending ${other} instead`);
+            geminiModel = other;
+          } else {
+            log(`gateway: ${label}: Google has no capacity for ${geminiModel} just now (${why}); asking again`);
+            await new Promise((r) => setTimeout(r, GEMINI_CAPACITY_WAIT_MS()));
+          }
+          outBody = geminiBody(geminiModel);
+          url = geminiUrl(geminiModel);
+          headers = geminiHeaders(geminiAuth, outBody.length);
+          continue;
         }
         upstream.destroy();
         const detail = providers.gemini.errorMessage(text) || `HTTP ${upRes.statusCode}`;

@@ -107,10 +107,16 @@ function refresh({ force = false } = {}) {
     const v = vault.load();
     const s = state.load();
     // A Google account is sent as the current Antigravity, which Google insists on.
-    if (cfg.accounts.some((a) => a.kind === 'gemini')) await require('./google-auth').refreshVersion().catch((err) => log(`models: couldn't read Antigravity's version: ${err.message}`));
+    const google = cfg.accounts.some((a) => a.kind === 'gemini');
+    if (google) await require('./google-auth').refreshVersion().catch((err) => log(`models: couldn't read Antigravity's version: ${err.message}`));
     for (const [id, read] of Object.entries(READERS)) {
       const kept = s.models[id];
-      if (!force && kept && Date.now() - kept.at < STALE_MS) continue;
+      if (!force && kept && Date.now() - kept.at < STALE_MS) {
+        // What each Google account is offered is read every time (it's per account and
+        // changes with its plan), even while the provider's list is fresh.
+        if (id === 'gemini' && google) await googleAccountLists(cfg).catch(() => {});
+        continue;
+      }
       try {
         const list = await read(cfg, v);
         if (list && list.length) {

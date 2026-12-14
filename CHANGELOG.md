@@ -2,6 +2,13 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
+## [1.26.4](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.4) · 2026-12-15
+
+- **A Google account talks to Google the way Antigravity does.** Antigravity sends a Google account on a free, AI Plus or AI Pro plan to Code Assist's daily address for everything (its setup, its model list, its quota and its messages), and only an account under Google Cloud's terms to the other one. claude-nonstop read every account's model list and quota from the other address, which can lag behind: models an AI Pro plan offers in Antigravity (Gemini 4 Neon and Carbon) could be missing from Settings. It now follows Antigravity's rule for each account.
+- **What each Google account offers is read again every time claude-nonstop starts**, so a plan's new models (or a new plan) show in Settings after an update or a restart, without signing in again.
+- **Plugging into an account no longer says the desktop app can't use it.** The message claimed the Claude desktop app runs only on API keys; on its third-party option it runs through the gateway on your whole order, accounts included (Claude, ChatGPT and Gemini), and follows the plug like Claude Code does. The message and the Relay page now say so, and only suggest setting the app up when it isn't.
+- **"No capacity just now" no longer stops a Google account.** When Google answers a Google account with "Resource has been exhausted" while its quota isn't used up, the gateway asks once more after a moment and then tries the account's other models, as Antigravity does, instead of telling the client to retry and getting the same answer for minutes.
+
 ## [1.26.3](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.3) · 2026-12-15
 
 - **Gemini thinks at Antigravity's four levels.** The effort beside a Gemini line in Settings is now Low, Medium, High or Extra high, as in Antigravity's model picker; it used to be Low or High only, and a Medium effort from Claude Code was sent as High. Claude Code's Max is sent as Extra high. Not every model takes Extra high (Google refuses it on the free tier's models today): such a model is asked again at High, and the next request goes straight to High, instead of the request failing or moving to another model.
