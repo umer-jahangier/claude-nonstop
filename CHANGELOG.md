@@ -2,6 +2,10 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
+## [1.26.3](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.3) · 2026-12-15
+
+- **Gemini thinks at Antigravity's four levels.** The effort beside a Gemini line in Settings is now Low, Medium, High or Extra high, as in Antigravity's model picker; it used to be Low or High only, and a Medium effort from Claude Code was sent as High. Claude Code's Max is sent as Extra high. Not every model takes Extra high (Google refuses it on the free tier's models today): such a model is asked again at High, and the next request goes straight to High, instead of the request failing or moving to another model.
+
 ## [1.26.2](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.2) · 2026-12-15
 
 - **Every model Google lists for a Google account is in Settings.** Models Google lists for the account but leaves off its plan (Claude on the free tier, say) used to be hidden; they now show greyed out under the account in **On a Gemini line**, with Google's own reason (such as "Paid plan"), as Antigravity shows them. They are never sent. The log records what each account is offered whenever that changes, so a missing model can be traced to the account's plan.

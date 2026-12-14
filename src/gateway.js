@@ -374,6 +374,11 @@ function asPlainApiBody(body) {
 // service, else the line's default (an alias in `modelAliases` is applied first).
 // The effort set in Settings for this kind of line, when it applies to this request: one
 // that thinks (Gemini models always do). Null leaves the client's own effort as it is.
+// A Gemini thinking level a model refused, and the one it's asked at instead. Refusals are
+// remembered (per kind of line and model) so the next request goes straight to that level.
+const GEMINI_LOWER_LEVEL = { max: 'high', xhigh: 'high', medium: 'high', minimal: 'low' };
+const geminiLevelRefused = new Set();
+
 function effortFor(provider, parsed, cfg) {
   const effort = cfg.efforts && cfg.efforts[provider.id];
   if (!effort || !(provider.efforts || []).some(([v]) => v === effort)) return null;
@@ -803,9 +808,17 @@ async function handle(req, res, ctx) {
     let geminiModel = model;
     let geminiAuth = null;
     const geminiFallbacks = [...providers.gemini.fallbackModels];
-    // A Gemini body for a model: plain for the Gemini API, wrapped for Code Assist.
+    // A Gemini body for a model: plain for the Gemini API, wrapped for Code Assist. A thinking
+    // level the model refused before goes a level lower.
+    const geminiLevel = (m) => {
+      let e = lineReq.parsed.reasoning && lineReq.parsed.reasoning.effort;
+      while (e && GEMINI_LOWER_LEVEL[e] && geminiLevelRefused.has(`${line.kind}:${m}:${e}`)) e = GEMINI_LOWER_LEVEL[e];
+      return e;
+    };
     const geminiBody = (m) => {
-      const req = translate.writeRequest('gemini', lineReq.parsed, { model: m });
+      const e = geminiLevel(m);
+      const parsed = e && e !== (lineReq.parsed.reasoning || {}).effort ? { ...lineReq.parsed, reasoning: { ...lineReq.parsed.reasoning, effort: e } } : lineReq.parsed;
+      const req = translate.writeRequest('gemini', parsed, { model: m });
       return Buffer.from(JSON.stringify(geminiAuth.token ? googleAuth.wrap(m, geminiAuth.project, { ...req, sessionId: geminiAuth.session }) : req));
     };
     const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssistChat()}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
@@ -893,6 +906,15 @@ async function handle(req, res, ctx) {
         // A model this line isn't given (a preview, say), or one whose quota is used up while
         // others' may not be: the next Gemini model.
         const text = (await readBody(upRes, MAX_ERROR_BODY).catch(() => Buffer.alloc(0))).toString('utf8');
+        const level = geminiLevel(geminiModel);
+        if (providers.gemini.isThinkingRefusal(upRes.statusCode, text) && GEMINI_LOWER_LEVEL[level]) {
+          // Extra high is on some models only: the same model a level lower, remembered.
+          geminiLevelRefused.add(`${line.kind}:${geminiModel}:${level}`);
+          log(`gateway: ${label}: ${geminiModel} doesn't take thinking level ${level}; asking at ${GEMINI_LOWER_LEVEL[level]}`);
+          outBody = geminiBody(geminiModel);
+          headers = geminiHeaders(geminiAuth, outBody.length);
+          continue;
+        }
         let next = null;
         const quota429 = upRes.statusCode === 429 && providers.gemini.isQuota(text);
         if (providers.gemini.isModelRefusal(upRes.statusCode, text) || quota429) while (geminiFallbacks.length && (next = geminiFallbacks.shift()) === geminiModel) next = null;

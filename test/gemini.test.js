@@ -14,7 +14,8 @@ const GEMINI_KEY = (kind) => `AIzaSyTest-${kind}-${'X'.repeat(30)}`;
 let fake;
 let api;
 // What the stand-in serves, by key kind or account token: 'ok', 'tool', 'daily' (a key out of
-// its daily quota), 'limit' (an account at its limit), 'nopreview' (no preview models).
+// its daily quota), 'limit' (an account at its limit), 'nopreview' (no preview models),
+// 'noxhigh' (refuses the Extra high thinking level).
 function startFakeGemini() {
   const requests = [];
   const server = http.createServer((req, res) => {
@@ -36,6 +37,8 @@ function startFakeGemini() {
       if (req.method === 'GET') return json(kind === 'ok' ? 200 : 400, kind === 'ok' ? { models: [{ name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }] } : { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'daily') return json(429, { error: { code: 429, message: 'Quota exceeded for metric generate_content_free_tier_requests, limit: 50 per day', status: 'RESOURCE_EXHAUSTED' } });
       if (kind === 'limit') return json(429, { error: { code: 429, message: 'You have exhausted your capacity on this model. Your quota will reset after 3h.', status: 'RESOURCE_EXHAUSTED' } });
+      const level = (((codeAssist ? body.request : body) || {}).generationConfig || {}).thinkingConfig?.thinkingLevel;
+      if (kind === 'noxhigh' && level === 'xhigh') return json(400, { error: { code: 400, message: 'Thinking level XHIGH is not supported for this model. Please retry with other thinking level.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'nopreview' && /preview/.test(model)) return json(404, { error: { code: 404, message: `models/${model} is not found for API version v1beta`, status: 'NOT_FOUND' } });
       const wrap = (r) => (codeAssist ? { response: r, traceId: 'trace-1' } : r);
       const chunk1 = { candidates: [{ content: { role: 'model', parts: [{ text: 'Hello ' }] } }], modelVersion: model, responseId: 'resp-1' };
@@ -419,6 +422,29 @@ test('the effort set in Settings goes out on each kind of line; Tool decides lea
     useLines(['key', GEMINI_KEY('ok')]);
     await messages('claude-sonnet-5-5', { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } });
     assert.equal(fake.requests[0].body.generationConfig.thinkingConfig.thinkingLevel, 'low');
+
+    // Antigravity's four levels; Claude Code's Max is Extra high.
+    for (const [effort, level] of [['medium', 'medium'], ['high', 'high'], ['xhigh', 'xhigh'], ['max', 'xhigh']]) {
+      await messages('claude-sonnet-5-5', { thinking: { type: 'adaptive' }, output_config: { effort } });
+      assert.equal(fake.requests[fake.requests.length - 1].body.generationConfig.thinkingConfig.thinkingLevel, level, effort);
+    }
+  } finally {
+    setEffort({});
+  }
+});
+
+test('a model that refuses Extra high is asked again at High, and remembered', async () => {
+  const setEffort = (efforts) => config.update((c) => (c.efforts = { anthropic: '', openai: '', gemini: '', ...efforts }));
+  try {
+    useLines(['key', GEMINI_KEY('noxhigh')]);
+    setEffort({ gemini: 'xhigh' });
+    const r = await messages();
+    assert.equal(r.status, 200);
+    assert.deepEqual(fake.requests.map((q) => q.body.generationConfig.thinkingConfig.thinkingLevel), ['xhigh', 'high']);
+    assert.equal(new Set(fake.requests.map((q) => q.model)).size, 1, 'the same model, not another one');
+    fake.requests.length = 0;
+    await messages();
+    assert.deepEqual(fake.requests.map((q) => q.body.generationConfig.thinkingConfig.thinkingLevel), ['high'], 'the next request goes straight to High');
   } finally {
     setEffort({});
   }
@@ -432,6 +458,6 @@ test('Settings takes only the efforts a kind of line offers', async () => {
   assert.deepEqual(config.load().efforts, { anthropic: 'xhigh', openai: '', gemini: 'high' });
   await assert.rejects(ui.route('PATCH', '/api/settings', { efforts: { gemini: 'max' } }, ctx), /don't take that effort/);
   const s = await ui.route('GET', '/api/state', {}, ctx);
-  assert.deepEqual(s.settings.effortChoices.gemini.map(([v]) => v), ['low', 'high']);
+  assert.deepEqual(s.settings.effortChoices.gemini.map(([v]) => v), ['low', 'medium', 'high', 'xhigh']);
   await ui.route('PATCH', '/api/settings', { efforts: { anthropic: '', gemini: '' } }, ctx);
 });

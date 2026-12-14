@@ -24,6 +24,9 @@ const remember = (id, signature) => {
 };
 
 // JSON Schema keywords Gemini's function declarations refuse.
+// A request's effort as a Gemini 3+ thinking level (Gemini 4 refuses MINIMAL).
+const THINKING_LEVEL = { none: 'low', minimal: 'low', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'xhigh' };
+
 const DROP_SCHEMA = new Set(['$schema', '$id', '$comment', 'examples']);
 function cleanSchema(schema) {
   if (Array.isArray(schema)) return schema.map(cleanSchema);
@@ -88,13 +91,15 @@ function writeRequest(req, { model = req.model } = {}) {
   if (req.stop && req.stop.length) gen.stopSequences = req.stop.slice(0, 5);
   const effort = req.reasoning && req.reasoning.effort;
   if (/gemini-2\.5/.test(String(model))) {
-    gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingBudget: { minimal: 512, low: 2048, medium: 8192, high: 24576, xhigh: 32768 }[effort] || 8192 } : {}) };
+    gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingBudget: { minimal: 512, low: 2048, medium: 8192, high: 24576, xhigh: 32768, max: 32768 }[effort] || 8192 } : {}) };
   } else if (/gemini-[3-9]/.test(String(model))) {
-    gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingLevel: effort === 'low' || effort === 'minimal' ? 'low' : 'high' } : {}) };
+    // Antigravity's levels: low, medium, high and xhigh ("Extra high", which only some models
+    // take; the gateway asks again at high when it's refused).
+    gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingLevel: THINKING_LEVEL[effort] || 'high' } : {}) };
   } else if (/^claude.*thinking/.test(String(model))) {
     // A Claude thinking model through Code Assist (a Google account) takes a budget, and
     // room for an answer after it.
-    const budget = { minimal: 1024, low: 4096, medium: 8192, high: 16384, xhigh: 32000 }[effort] || 8192;
+    const budget = { minimal: 1024, low: 4096, medium: 8192, high: 16384, xhigh: 32000, max: 32000 }[effort] || 8192;
     gen.thinkingConfig = { includeThoughts: true, thinkingBudget: budget };
     if (!gen.maxOutputTokens || gen.maxOutputTokens <= budget) gen.maxOutputTokens = budget + 8192;
   }

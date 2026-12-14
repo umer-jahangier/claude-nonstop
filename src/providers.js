@@ -216,13 +216,18 @@ const gemini = {
   },
   isLimit: (status, body) => status === 429 && gemini.isQuota(body),
   // Whether a refusal means the line doesn't serve that model (so another one is tried).
-  isModelRefusal: (status, body) => (status === 400 || status === 403 || status === 404) && /model|not found|not supported|NOT_FOUND|preview/i.test(String(body)) && !/API key/i.test(String(body)),
+  isModelRefusal: (status, body) => (status === 400 || status === 403 || status === 404) && /model|not found|not supported|NOT_FOUND|preview/i.test(String(body)) && !/API key/i.test(String(body)) && !gemini.isThinkingRefusal(status, body),
+  // Whether a refusal is of the thinking level only ("Thinking level XHIGH is not supported for
+  // this model"): the same model is asked again a level lower.
+  isThinkingRefusal: (status, body) => status === 400 && /thinking level/i.test(String(body)),
 };
 
 // The effort levels Settings offers for each kind of line, [value, label].
 anthropic.efforts = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Max']];
 openai.efforts = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high']];
-gemini.efforts = [['low', 'Low'], ['high', 'High']];
+// Gemini's are Antigravity's: Low, Medium, High and Extra high (a model that doesn't take
+// Extra high is asked at High).
+gemini.efforts = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high']];
 
 const PROVIDERS = { anthropic, openai, gemini };
 
