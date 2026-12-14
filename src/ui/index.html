@@ -886,7 +886,7 @@ main { position: relative; z-index: 1; }
           <select class="model-input" id="model-openai" name="openai"></select>
         </label>
         <label class="row field-row" for="model-gemini">
-          <span class="row-text"><span class="row-title">On a Gemini line</span><span class="row-sub">When a tool asks for a Claude or GPT model and a Gemini account or key answers</span></span>
+          <span class="row-text"><span class="row-title">On a Gemini line</span><span class="row-sub">When a tool asks for a model a Gemini account or key doesn't serve. A Google account also offers Claude and GPT-OSS models</span></span>
           <select class="model-input" id="model-gemini" name="gemini"></select>
         </label>
       </form>
@@ -2821,7 +2821,6 @@ function sheetContent() {
           <label><input type="radio" name="service" value="gemini"> Gemini <span class="hint">(Google)</span></label>
         </div></div>
         ${codex ? `<div class="field"><label class="check"><input type="checkbox" name="importCodex" value="1">ChatGPT: use the sign-in Codex already has on this computer</label></div>` : ''}
-        ${S.settings && S.settings.geminiCliFound ? `<div class="field"><label class="check"><input type="checkbox" name="importGemini" value="1">Gemini: use the sign-in Gemini CLI already has on this computer</label></div>` : ''}
       </div>
       <p class="sheet-error" id="sheet-error" role="alert" hidden></p>
       <div class="sheet-actions"><button class="btn large" type="button" data-act="close-sheet">Cancel</button><button class="btn large primary" type="submit">Add and Sign In</button></div>
@@ -3455,11 +3454,11 @@ document.addEventListener('submit', async (event) => {
     if (kind === 'add-account') {
       if (!String(data.label || '').trim()) { sheetError('Give the account a name, like Work or Personal.'); return; }
       submit.innerHTML = `${SPINNER}Adding…`;
-      const r = await api('POST', '/api/accounts', { label: data.label, service: data.service || 'claude', importCodex: Boolean(data.importCodex) && data.service === 'chatgpt', importGemini: Boolean(data.importGemini) && data.service === 'gemini' });
+      const r = await api('POST', '/api/accounts', { label: data.label, service: data.service || 'claude', importCodex: Boolean(data.importCodex) && data.service === 'chatgpt' });
       await refresh();
       if (r.imported) {
         await closeSheet();
-        toast(`Added with ${data.service === 'gemini' ? "Gemini CLI's" : "Codex's"} sign-in${r.email ? ` (${r.email})` : ''}.`);
+        toast(`Added with Codex's sign-in${r.email ? ` (${r.email})` : ''}.`);
         return;
       }
       startJob(r.job, r.id);

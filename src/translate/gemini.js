@@ -2,7 +2,7 @@
 
 // Google's Gemini format (generateContent / streamGenerateContent), as a wire only: requests
 // from any client are written in it, and its answers read back. The Gemini API (an API key)
-// and Gemini Code Assist (a Google account signed in the way Gemini CLI does) both speak it;
+// and Gemini Code Assist (a Google account signed in the way Antigravity does) both speak it;
 // Code Assist wraps the request as { model, project, request } and each answer as
 // { response }, which gateway.js adds and readers here take off.
 //
@@ -91,6 +91,12 @@ function writeRequest(req, { model = req.model } = {}) {
     gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingBudget: { minimal: 512, low: 2048, medium: 8192, high: 24576, xhigh: 32768 }[effort] || 8192 } : {}) };
   } else if (/gemini-[3-9]/.test(String(model))) {
     gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingLevel: effort === 'low' || effort === 'minimal' ? 'low' : 'high' } : {}) };
+  } else if (/^claude.*thinking/.test(String(model))) {
+    // A Claude thinking model through Code Assist (a Google account) takes a budget, and
+    // room for an answer after it.
+    const budget = { minimal: 1024, low: 4096, medium: 8192, high: 16384, xhigh: 32000 }[effort] || 8192;
+    gen.thinkingConfig = { includeThoughts: true, thinkingBudget: budget };
+    if (!gen.maxOutputTokens || gen.maxOutputTokens <= budget) gen.maxOutputTokens = budget + 8192;
   }
   if (Object.keys(gen).length) out.generationConfig = gen;
   return out;

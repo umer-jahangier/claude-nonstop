@@ -24,7 +24,7 @@ Accounts and keys:
   claude-nonstop accounts            list subscription accounts
   claude-nonstop accounts add [label]   add a Claude account and sign in to it
   claude-nonstop accounts add [label] --chatgpt   add a ChatGPT account (--import-codex takes Codex's sign-in)
-  claude-nonstop accounts add [label] --gemini    add a Gemini account (Google sign-in; --import-gemini takes Gemini CLI's)
+  claude-nonstop accounts add [label] --gemini    add a Gemini account (Google sign-in, as Antigravity does)
   claude-nonstop accounts login <n>  sign in again
   claude-nonstop accounts check      check which accounts have usage left
   claude-nonstop accounts remove <n> sign out and remove account n

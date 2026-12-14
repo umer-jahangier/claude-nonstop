@@ -227,7 +227,7 @@ function chatgptHeaders(creds, length) {
 }
 
 // Headers for a request to Gemini: an API key, or a Google sign-in going to Code Assist as
-// Gemini CLI does.
+// Antigravity does.
 function geminiHeaders({ key, token }, length) {
   return {
     ...(key ? { 'x-goog-api-key': key } : { authorization: `Bearer ${token}`, 'user-agent': googleAuth.userAgent() }),
@@ -662,6 +662,8 @@ function sendModels(req, res, cfg, allKeys) {
     for (const [m, name] of require('./models').list(id)) add(m, name, id);
     // What each ChatGPT sign-in's backend listed last.
     if (id === 'openai') for (const a of cfg.accounts) if (a.kind === 'chatgpt' && a.enabled !== false) for (const m of chatgptModels.known(a.id) || []) add(m.slug, m.name, 'openai');
+    // What each Google account offered last, Claude and GPT-OSS models through it included.
+    if (id === 'gemini') for (const a of cfg.accounts) if (a.kind === 'gemini' && a.enabled !== false) for (const [m, name] of (state.load().googleModels[a.id] || {}).list || []) add(m, name, 'gemini');
   }
   sendJson(res, 200, translate.modelList(speaksOpenAI(req) ? 'openai' : 'messages', models));
 }
@@ -783,9 +785,9 @@ async function handle(req, res, ctx) {
     // A Gemini body for a model: plain for the Gemini API, wrapped for Code Assist.
     const geminiBody = (m) => {
       const req = translate.writeRequest('gemini', parsed, { model: m });
-      return Buffer.from(JSON.stringify(geminiAuth.token ? { model: m, project: geminiAuth.project, user_prompt_id: crypto.randomUUID(), request: { ...req, session_id: geminiAuth.session } } : req));
+      return Buffer.from(JSON.stringify(geminiAuth.token ? googleAuth.wrap(m, geminiAuth.project, { ...req, sessionId: geminiAuth.session }) : req));
     };
-    const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssist()}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
+    const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssistChat()}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
     // Whatever format it came in, a request to the Codex backend is shaped the same way.
     const chatgptBody = (m) => asResponsesBody(inbound === 'responses' ? json : translate.writeRequest('responses', { ...parsed, stream: true }, { model: m, store: false, stream: true, includeEncrypted: true }), m, { chatgpt: true });
     if (line.kind === 'account' && provider.id === 'anthropic') {
@@ -806,6 +808,11 @@ async function handle(req, res, ctx) {
       }
       creds = r.creds;
       geminiAuth = { token: creds.accessToken, project: creds.projectId, session: crypto.createHash('sha256').update(`${item.id}:${String(req.headers['x-claude-code-session-id'] || req.headers.session_id || '')}`).digest('hex').slice(0, 32) };
+      // The account serves whatever its model list offers (Claude and GPT-OSS models too): the
+      // model asked for when it's there, else the one picked in Settings.
+      geminiModel = await googleAuth.pick(item.id, creds, { asked: (cfg.modelAliases || {})[requested] || requested, mapped: model, preferred: cfg.models && cfg.models.gemini });
+      const offered = (googleAuth.knownModels(item.id) || []).map((m) => m.id);
+      if (offered.length) geminiFallbacks.splice(0, geminiFallbacks.length, ...geminiFallbacks.filter((m) => offered.includes(m)), ...offered.filter((m) => /^gemini/.test(m) && !geminiFallbacks.includes(m)));
       outBody = geminiBody(geminiModel);
       url = geminiUrl(geminiModel);
       headers = geminiHeaders(geminiAuth, outBody.length);
@@ -1045,7 +1052,8 @@ async function handle(req, res, ctx) {
       ctx.noteKeyInUse(item, { desktop });
     }
     events.emit('request', { ...ref, status, path: req.url });
-    log(`gateway: ${inbound} request went out on ${line.kind === 'key' ? `API key "${label}"` : label}${model !== requested ? ` as ${model}` : ''} (HTTP ${status})`);
+    const sentModel = gemini ? geminiModel : chatgpt ? chatgptModel : model;
+    log(`gateway: ${inbound} request went out on ${line.kind === 'key' ? `API key "${label}"` : label}${sentModel !== requested ? ` as ${sentModel}` : ''} (HTTP ${status})`);
     deliver(res, upRes, upstream, { inbound, wire, clientStream, upstreamStream, model: requested || model, includeUsage: Boolean(parsed.includeUsage), toolKinds });
     return;
   }

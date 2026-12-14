@@ -32,6 +32,7 @@ function startFakeGemini() {
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(v));
       };
+      if (req.url === '/v1internal:fetchAvailableModels') return json(200, kind === 'claude' ? { models: { 'gemini-3-pro-high': { displayName: 'Gemini 3 Pro (High)', quotaInfo: { remainingFraction: 0.75 } }, 'claude-sonnet-4-6': { displayName: 'Claude Sonnet 4.6', quotaInfo: { remainingFraction: 1 } }, 'claude-opus-5-5-disabled': { displayName: 'Claude Opus 5.5', disabled: true }, 'gemini-x-pic': { displayName: 'Pic' }, chat_20706: {}, 'gemini-2.5-flash-image': {} }, imageGenerationModelIds: ['gemini-x-pic'] } : { models: {} });
       if (req.method === 'GET') return json(kind === 'ok' ? 200 : 400, kind === 'ok' ? { models: [{ name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }] } : { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'daily') return json(429, { error: { code: 429, message: 'Quota exceeded for metric generate_content_free_tier_requests, limit: 50 per day', status: 'RESOURCE_EXHAUSTED' } });
       if (kind === 'limit') return json(429, { error: { code: 429, message: 'You have exhausted your capacity on this model. Your quota will reset after 3h.', status: 'RESOURCE_EXHAUSTED' } });
@@ -88,7 +89,7 @@ function useLines(...lines) {
     if (l[0] === 'google') {
       const id = `gem-${l[1]}-${i}`;
       accounts.push({ id, label: `Gemini ${l[1]}`, kind: 'gemini', provider: 'gemini', enabled: true });
-      creds[id] = { google: true, accessToken: `ya29.${l[1]}`, refreshToken: 'r', expiresAt: Date.now() + 3600000, projectId: 'proj-1', email: 'me@example.com' };
+      creds[id] = { google: true, client: 'antigravity', accessToken: `ya29.${l[1]}`, refreshToken: 'r', expiresAt: Date.now() + 3600000, projectId: 'proj-1', email: 'me@example.com' };
       order.push(`account:${id}`);
     } else {
       const entry = keys.newEntry(l[1], `key ${i}`, i);
@@ -191,12 +192,15 @@ test('a Google account goes through Code Assist; at its limit the gateway moves 
   useLines(['google', 'ok']);
   let r = await messages();
   assert.equal(r.status, 200, r.body);
-  const sent = fake.requests[0];
+  const sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
   assert.match(sent.url, /^\/v1internal:streamGenerateContent\?alt=sse$/);
   assert.equal(sent.bearer, 'ya29.ok');
   assert.equal(sent.body.project, 'proj-1');
   assert.deepEqual(sent.body.request.contents, [{ role: 'user', parts: [{ text: 'hi' }] }]);
-  assert.match(sent.headers['user-agent'], /^GeminiCLI\//);
+  assert.match(sent.headers['user-agent'], /^antigravity\/[\d.]+ \w+\/\w+$/);
+  assert.equal(sent.body.userAgent, 'antigravity');
+  assert.equal(sent.body.requestType, 'agent');
+  assert.match(sent.body.requestId, /^agent-/);
   assert.equal(JSON.parse(r.body).content[0].text, 'Hello from gemini-3.1-pro-preview');
   assert.equal(state.load().inUse.line, 'account:gem-ok-0');
 
@@ -245,19 +249,132 @@ test('a split multi-byte character in a stream comes out whole', () => {
   assert.equal(JSON.parse(out[0].data).t, 'a—b');
 });
 
+test('a Google account serves the models Code Assist offers it, Claude ones included', async () => {
+  useLines(['google', 'claude']);
+  let r = await messages('claude-sonnet-4-6');
+  assert.equal(r.status, 200, r.body);
+  let sent = fake.requests.filter((x) => /streamGenerateContent/.test(x.url));
+  assert.equal(sent[0].model, 'claude-sonnet-4-6', 'a model the account offers is kept');
+  fake.requests.length = 0;
+  r = await messages('claude-sonnet-5-5');
+  sent = fake.requests.filter((x) => /streamGenerateContent/.test(x.url));
+  assert.equal(sent[0].model, 'gemini-3-pro-high', "a model it doesn't offer gets its own Gemini Pro");
+  const googleAuth = require('../src/google-auth');
+  assert.deepEqual(googleAuth.knownModels('gem-claude-0').map((m) => m.id), ['gemini-3-pro-high', 'claude-sonnet-4-6']);
+  assert.deepEqual(await googleAuth.quota(vault.load().accounts['gem-claude-0']), { 'gemini-3-pro-high': { pct: 25, resetsAt: null }, 'claude-sonnet-4-6': { pct: 0, resetsAt: null } });
+  // Kept for the Settings picker, which lists them under the account, and for /v1/models.
+  assert.deepEqual(state.load().googleModels['gem-claude-0'].list, [['gemini-3-pro-high', 'Gemini 3 Pro (High)'], ['claude-sonnet-4-6', 'Claude Sonnet 4.6']]);
+  const ids = JSON.parse((await call(`${base}/v1/models`, { headers: { authorization: `Bearer ${token}` } })).body).data.map((m) => m.id);
+  assert.ok(ids.includes('claude-sonnet-4-6') && ids.includes('gemini-3-pro-high'));
+});
+
+test('a Google sign-in opens with Antigravity\'s client and scopes, and needs nothing installed', async () => {
+  const googleAuth = require('../src/google-auth');
+  const login = await googleAuth.startLogin('gem-new');
+  try {
+    const u = new URL(login.url);
+    assert.equal(u.searchParams.get('client_id'), googleAuth.findClient().id);
+    assert.match(u.searchParams.get('client_id'), /\.apps\.googleusercontent\.com$/);
+    assert.match(u.searchParams.get('scope'), /cclog.*experimentsandconfigs/);
+    assert.match(u.searchParams.get('redirect_uri'), /^http:\/\/127\.0\.0\.1:\d+\/oauth-callback$/);
+    assert.equal(u.searchParams.get('access_type'), 'offline');
+  } finally {
+    login.cancel();
+    await login.done.catch(() => {});
+  }
+});
+
+test('a sign-in from the old Gemini CLI client asks for a new sign-in instead of failing vaguely', async () => {
+  const googleAuth = require('../src/google-auth');
+  vault.update((v) => (v.accounts['gem-old'] = { google: true, accessToken: 'x', refreshToken: 'r', expiresAt: 0 }));
+  await assert.rejects(googleAuth.refresh('gem-old'), /signed in the old way.*Sign in to it again/);
+});
+
 test("a Google account Code Assist won't serve gets Google's own reason, not a vague one", async () => {
   const googleAuth = require('../src/google-auth');
+  let metadata = null;
   const srv = http.createServer((req, res) => {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ allowedTiers: [{ id: 'standard-tier', name: 'Gemini Code Assist', userDefinedCloudaicompanionProject: true, isDefault: true }], ineligibleTiers: [{ reasonCode: 'UNSUPPORTED_CLIENT', reasonMessage: 'This client is no longer supported.', tierId: 'free-tier', tierName: 'Gemini Code Assist for individuals' }] }));
+    let b = '';
+    req.on('data', (c) => (b += c));
+    req.on('end', () => {
+      metadata = JSON.parse(b || '{}').metadata;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ allowedTiers: [{ id: 'standard-tier', name: 'Gemini Code Assist', userDefinedCloudaicompanionProject: true, isDefault: true }], ineligibleTiers: [{ reasonCode: 'INELIGIBLE_ACCOUNT', reasonMessage: 'Your account is not eligible.', tierId: 'free-tier', tierName: 'Gemini Code Assist for individuals' }] }));
+    });
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const before = process.env.CLAUDE_NONSTOP_CODE_ASSIST;
   process.env.CLAUDE_NONSTOP_CODE_ASSIST = `http://127.0.0.1:${srv.address().port}/v1internal`;
   try {
-    await assert.rejects(googleAuth.setUp('gem-x', { accessToken: 't' }), /no longer supported.*own Google Cloud project.*Gemini API key/s);
+    await assert.rejects(googleAuth.setUp('gem-x', { accessToken: 't' }), /Cloud project of its own.*not eligible.*Gemini API key/s);
+    assert.deepEqual(metadata, googleAuth.meta());
+    assert.equal(metadata.ideType, 'ANTIGRAVITY');
   } finally {
     process.env.CLAUDE_NONSTOP_CODE_ASSIST = before;
     srv.close();
   }
+});
+
+test('a free-tier account is set up the way Antigravity does it', async () => {
+  const googleAuth = require('../src/google-auth');
+  const calls = [];
+  const srv = http.createServer((req, res) => {
+    let b = '';
+    req.on('data', (c) => (b += c));
+    req.on('end', () => {
+      calls.push([req.url, JSON.parse(b || '{}')]);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (req.url.endsWith(':loadCodeAssist')) return res.end(JSON.stringify({ allowedTiers: [{ id: 'free-tier', name: 'Free', isDefault: true }], ineligibleTiers: [{ tierId: 'standard-tier', reasonMessage: 'needs a licence' }] }));
+      res.end(JSON.stringify({ done: true, response: { cloudaicompanionProject: { id: 'managed-123' } } }));
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const before = process.env.CLAUDE_NONSTOP_CODE_ASSIST;
+  process.env.CLAUDE_NONSTOP_CODE_ASSIST = `http://127.0.0.1:${srv.address().port}/v1internal`;
+  try {
+    const creds = await googleAuth.setUp('gem-free', { accessToken: 't', client: 'antigravity' });
+    assert.equal(creds.projectId, 'managed-123');
+    assert.equal(creds.tier, 'Free');
+    assert.deepEqual(calls[1][1], { tierId: 'free-tier', metadata: googleAuth.meta() });
+  } finally {
+    process.env.CLAUDE_NONSTOP_CODE_ASSIST = before;
+    srv.close();
+  }
+});
+
+test("a Google account is sent as the current Antigravity, read from its download page", async () => {
+  const googleAuth = require('../src/google-auth');
+  const srv = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<a href="https://x/antigravity/stable/2.9.4-1/a.dmg">old</a><a href="https://x/antigravity/stable/9.12.0-5/a.dmg">new</a>');
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  process.env.CLAUDE_NONSTOP_ANTIGRAVITY_PAGE = `http://127.0.0.1:${srv.address().port}/download/`;
+  try {
+    assert.equal(await googleAuth.refreshVersion(), '9.12.0');
+    assert.match(googleAuth.userAgent(), /^antigravity\/9\.12\.0 /);
+    assert.equal(googleAuth.meta().ideVersion, '9.12.0');
+    assert.equal(state.load().antigravityVersion, '9.12.0');
+  } finally {
+    delete process.env.CLAUDE_NONSTOP_ANTIGRAVITY_PAGE;
+    srv.close();
+  }
+});
+
+test('the Google client ships sealed and is unsealed into the vault on first use', () => {
+  const sealed = require('../src/sealed');
+  const blob = sealed.seal({ id: 'a.apps.googleusercontent.com', secret: 's3cret' });
+  assert.ok(!blob.includes('s3cret') && !blob.includes('googleusercontent'));
+  assert.deepEqual(sealed.unseal(blob), { id: 'a.apps.googleusercontent.com', secret: 's3cret' });
+  assert.throws(() => sealed.unseal(`${blob.slice(0, -4)}AAAA`), /damaged/);
+  // Neither the shipped file nor google-auth.js has the client written out.
+  const fs = require('fs');
+  for (const f of ['src/oauth-clients.js', 'src/google-auth.js']) assert.doesNotMatch(fs.readFileSync(require('path').join(__dirname, '..', f), 'utf8'), /GOCSPX-|\d{6,}-\w+\.apps\.googleusercontent\.com/);
+  const googleAuth = require('../src/google-auth');
+  const c = googleAuth.findClient();
+  assert.match(c.id, /\.apps\.googleusercontent\.com$/);
+  assert.ok(c.secret.length > 10);
+  const kept = vault.load().oauthClients['gemini:antigravity'];
+  assert.equal(kept.id, c.id);
+  assert.equal(kept.sealed, sealed.fingerprint(require('../src/oauth-clients').antigravity));
 });

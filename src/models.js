@@ -26,7 +26,7 @@ const json = (r) => {
 };
 
 // Chat models only: no embeddings, speech, images, moderation or realtime.
-const NOT_CHAT = /embed|tts|audio|realtime|transcribe|image|dall-e|whisper|moderation|search|computer-use|live|veo|imagen|lyria|aqa|robotics|native-audio|babbage|davinci|instruct/i;
+const NOT_CHAT = /embed|tts|audio|realtime|transcribe|image|banana|dall-e|whisper|moderation|search|computer-use|live|veo|imagen|lyria|aqa|robotics|native-audio|babbage|davinci|instruct/i;
 
 const pretty = (id) => id.replace(/^models\//, '').split('-').map((w) => (/^(gpt|gemini|claude|gemma)$/i.test(w) ? w[0].toUpperCase() + w.slice(1).replace(/^Gpt$/, 'GPT') : /^\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ').replace(/^Gpt/, 'GPT');
 
@@ -59,6 +59,8 @@ async function openaiList(cfg, v) {
 }
 
 async function geminiList(cfg, v) {
+  // Each Google account's own list is read (and kept) whether or not a key answers below.
+  const fromAccounts = await googleAccountLists(cfg);
   for (const k of v.keys) {
     if (k.provider !== 'gemini') continue;
     const j = json(await request(`${providers.gemini.upstream(cfg)}/models?pageSize=1000`, { headers: { 'x-goog-api-key': k.key }, timeoutMs: 15000 }));
@@ -69,19 +71,29 @@ async function geminiList(cfg, v) {
     list.sort((a, b) => b[0].localeCompare(a[0], undefined, { numeric: true }));
     if (list.length) return list;
   }
-  // A Google account: the models Code Assist keeps a quota for are the ones it serves.
+  // Without a key: a Google account's Gemini models.
+  return fromAccounts;
+}
+
+// Reads each signed-in Google account's models (Gemini, Claude and GPT-OSS ones), which
+// google-auth.js keeps per account for the Settings pickers. Returns the first account's
+// Gemini models, for the provider's own list.
+async function googleAccountLists(cfg) {
   const googleAuth = require('./google-auth');
+  let first = null;
   for (const a of cfg.accounts) {
     if (a.kind !== 'gemini' || a.enabled === false) continue;
     try {
       const creds = await googleAuth.current(a.id);
       if (!creds) continue;
-      const ids = Object.keys(await googleAuth.quota(creds)).filter((id) => /^gemini/.test(id) && !NOT_CHAT.test(id));
-      ids.sort((x, y) => y.localeCompare(x, undefined, { numeric: true }));
-      if (ids.length) return ids.map((id) => [id, (providers.gemini.models.find((m) => m[0] === id) || [id, pretty(id)])[1]]);
-    } catch {}
+      const list = (await googleAuth.models(a.id, creds, { force: true })).filter((m) => /^gemini/.test(m.id) && !NOT_CHAT.test(m.id));
+      list.sort((x, y) => y.id.localeCompare(x.id, undefined, { numeric: true }));
+      if (!first && list.length) first = list.map((m) => [m.id, m.name || (providers.gemini.models.find((x) => x[0] === m.id) || [m.id, pretty(m.id)])[1]]);
+    } catch (err) {
+      log(`models: couldn't read ${a.label}'s models: ${err.message}`);
+    }
   }
-  return null;
+  return first;
 }
 
 const READERS = { anthropic: anthropicList, openai: openaiList, gemini: geminiList };
@@ -94,6 +106,8 @@ function refresh({ force = false } = {}) {
     const cfg = config.load();
     const v = vault.load();
     const s = state.load();
+    // A Google account is sent as the current Antigravity, which Google insists on.
+    if (cfg.accounts.some((a) => a.kind === 'gemini')) await require('./google-auth').refreshVersion().catch((err) => log(`models: couldn't read Antigravity's version: ${err.message}`));
     for (const [id, read] of Object.entries(READERS)) {
       const kept = s.models[id];
       if (!force && kept && Date.now() - kept.at < STALE_MS) continue;

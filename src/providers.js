@@ -9,7 +9,7 @@
 //   openai     ChatGPT subscription sign-ins (Codex's own OAuth, see openai-auth.js) and
 //              OpenAI API keys. Speaks the Responses API; a sign-in is taken only at the
 //              Codex backend, as Codex.
-//   gemini     Google accounts signed in the way Gemini CLI does (google-auth.js), sent to
+//   gemini     Google accounts signed in the way Antigravity does (google-auth.js), sent to
 //              Gemini Code Assist, and Gemini API keys, sent to the Gemini API. Both speak
 //              Gemini's generateContent (translate/gemini.js).
 

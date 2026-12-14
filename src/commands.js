@@ -368,22 +368,12 @@ async function accountsCommand([sub, ...rest] = []) {
   if (sub === 'add') {
     const flags = new Set(rest.filter((a) => a.startsWith('--')));
     const label = rest.filter((a) => !a.startsWith('--')).join(' ').trim().slice(0, 60) || `Account ${cfg.accounts.length + 1}`;
+    // --import-gemini is kept as another name: Gemini CLI's sign-in can't be taken over now
+    // (Google no longer serves its client), so it signs in too.
     if (flags.has('--gemini') || flags.has('--google') || flags.has('--import-gemini')) {
       const account = accounts.createGemini(label);
       config.update((c) => c.accounts.push(account));
       log(`added Gemini account "${account.label}"`);
-      if (flags.has('--import-gemini')) {
-        try {
-          const creds = require('./google-auth').importGeminiCli(account.id);
-          const check = await accounts.probeGemini(account);
-          out(`Added "${account.label}" with Gemini CLI's sign-in${creds.email ? ` (${creds.email})` : ''}: ${check.ok ? 'it has usage left' : check.reason}`);
-          return 0;
-        } catch (err) {
-          config.update((c) => (c.accounts = c.accounts.filter((a) => a.id !== account.id)));
-          say(err.message);
-          return 1;
-        }
-      }
       return signInGemini(account);
     }
     if (flags.has('--chatgpt') || flags.has('--openai') || flags.has('--codex') || flags.has('--import-codex')) {

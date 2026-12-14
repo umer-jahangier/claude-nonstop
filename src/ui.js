@@ -104,7 +104,8 @@ function findAccount(id) {
 // ---------------------------------------------------------------- state
 
 // What the Default models dropdowns offer: each service's own names, plus whatever each
-// ChatGPT account's backend listed last (those are the only names it takes).
+// ChatGPT account's backend listed last (those are the only names it takes) and each Google
+// account's Code Assist offered last (Gemini, and Claude and GPT-OSS models through it).
 function modelChoices(cfg, s) {
   const models = require('./models');
   const openai = models.list('openai').map(([id, name]) => [id, name, 'OpenAI']);
@@ -114,7 +115,14 @@ function modelChoices(cfg, s) {
     const listed = (s.chatgptModels || {})[a.id];
     for (const slug of (listed && listed.slugs) || []) if (!seen.has(slug) && seen.add(slug)) openai.push([slug, slug, `ChatGPT: ${a.label}`]);
   }
-  return { anthropic: models.list('anthropic').map(([id, name]) => [id, name, 'Claude']), openai, gemini: models.list('gemini').map(([id, name]) => [id, name, 'Gemini']) };
+  const gemini = models.list('gemini').map(([id, name]) => [id, name, 'Gemini']);
+  const seenGemini = new Set(gemini.map((m) => m[0]));
+  for (const a of cfg.accounts) {
+    if (a.kind !== 'gemini') continue;
+    const listed = (s.googleModels || {})[a.id];
+    for (const [id, name] of (listed && listed.list) || []) if (!seenGemini.has(id) && seenGemini.add(id)) gemini.push([id, name, `Google account: ${a.label}`]);
+  }
+  return { anthropic: models.list('anthropic').map(([id, name]) => [id, name, 'Claude']), openai, gemini };
 }
 
 function snapshot(ctx) {
@@ -154,7 +162,7 @@ function snapshot(ctx) {
     // Your relay order, accounts and keys mixed, as "account:<id>" / "key:<id>".
     order: relay.lines(cfg, v.keys).map((l) => relay.lineId(l.type, l.item.id)),
     pinned: cfg.pinned || null,
-    settings: { cooldownMinutes: cfg.cooldownMinutes, accountRecheckMinutes: cfg.accountRecheckMinutes, models: cfg.models, modelChoices: modelChoices(cfg, s), codexAuthFound: Boolean(openaiAuth.readCodexAuth()), geminiCliFound: Boolean(require('./google-auth').readGeminiCli()), desktopStrictSandbox: Boolean(cfg.desktopStrictSandbox), desktopSsh: cfg.desktopSsh !== false, desktopConnectors: (cfg.desktopConnectors || []).map((e) => ({ ...e, signIn: require('./connectorcatalog').describeAuth(e, v) })), desktopAccount: cfg.desktopAccount || 'default', desktopAlerts: cfg.desktopAlerts !== false },
+    settings: { cooldownMinutes: cfg.cooldownMinutes, accountRecheckMinutes: cfg.accountRecheckMinutes, models: cfg.models, modelChoices: modelChoices(cfg, s), codexAuthFound: Boolean(openaiAuth.readCodexAuth()), desktopStrictSandbox: Boolean(cfg.desktopStrictSandbox), desktopSsh: cfg.desktopSsh !== false, desktopConnectors: (cfg.desktopConnectors || []).map((e) => ({ ...e, signIn: require('./connectorcatalog').describeAuth(e, v) })), desktopAccount: cfg.desktopAccount || 'default', desktopAlerts: cfg.desktopAlerts !== false },
     traffic: events.stats(),
     shell: shell.status(),
     service: service.status(),
@@ -436,16 +444,6 @@ function addAccount(body) {
     const account = accounts.createGemini(label);
     config.update((c) => c.accounts.push(account));
     log(`added Gemini account "${account.label}"`);
-    if (body.importGemini) {
-      try {
-        const creds = require('./google-auth').importGeminiCli(account.id);
-        checks.account(account, null);
-        return { id: account.id, imported: true, email: creds.email };
-      } catch (err) {
-        config.update((c) => (c.accounts = c.accounts.filter((a) => a.id !== account.id)));
-        throw httpError(400, `${err.message[0].toUpperCase()}${err.message.slice(1)}`);
-      }
-    }
     return { id: account.id, job: startGeminiLogin(account).id };
   }
   if (body.service === 'chatgpt' || body.service === 'openai') {

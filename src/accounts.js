@@ -128,15 +128,15 @@ async function probeGemini(account, cfg = require('./config').load()) {
   } catch {}
   if (buckets && Object.keys(buckets).length) {
     const wanted = (cfg.models && cfg.models.gemini) || providers.gemini.defaultModel;
-    const pick = buckets[wanted] ? wanted : Object.keys(buckets).find((m) => /pro/.test(m)) || Object.keys(buckets)[0];
+    const pick = buckets[wanted] ? wanted : Object.keys(buckets).find((m) => /^gemini.*pro/.test(m)) || Object.keys(buckets).find((m) => /pro/.test(m)) || Object.keys(buckets)[0];
     const b = buckets[pick];
     state.recordUsage(account.id, { session: { pct: b.pct, resetsAt: b.resetsAt }, model: pick, at: Date.now() });
     const left = Object.values(buckets).some((x) => x.pct < 100);
-    return record(left ? { ok: true, reason: '' } : { ok: false, reason: `usage limit reached: every Gemini model is at its quota${b.resetsAt ? ` until ${new Date(b.resetsAt).toLocaleString()}` : ''}` });
+    return record(left ? { ok: true, reason: '' } : { ok: false, reason: `usage limit reached: every model is at its quota${b.resetsAt ? ` until ${new Date(b.resetsAt).toLocaleString()}` : ''}` });
   }
   const { request } = require('./http');
-  const body = JSON.stringify({ model: providers.gemini.probeModel, project: creds.projectId, request: { contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }], generationConfig: { maxOutputTokens: 8 } } });
-  const r = await request(`${googleAuth.codeAssist()}:generateContent`, { method: 'POST', headers: { authorization: `Bearer ${creds.accessToken}`, 'content-type': 'application/json', 'user-agent': googleAuth.userAgent(), 'content-length': Buffer.byteLength(body) }, body, timeoutMs: 60000 });
+  const body = JSON.stringify(googleAuth.wrap(providers.gemini.probeModel, creds.projectId, { contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }], generationConfig: { maxOutputTokens: 8 } }));
+  const r = await request(`${googleAuth.codeAssistChat()}:generateContent`, { method: 'POST', headers: { authorization: `Bearer ${creds.accessToken}`, 'content-type': 'application/json', 'user-agent': googleAuth.userAgent(), 'content-length': Buffer.byteLength(body) }, body, timeoutMs: 60000 });
   const detail = providers.gemini.errorMessage(r.body) || (r.status ? `HTTP ${r.status}` : r.body);
   if (r.status >= 200 && r.status < 300) return record({ ok: true, reason: '' });
   if (r.status === 429) return record({ ok: false, reason: `usage limit reached: ${detail}` });

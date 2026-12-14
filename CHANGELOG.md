@@ -2,6 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
+## [1.26.0](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.0) · 2026-12-14
+
+- **Gemini accounts sign in again, on the free tier too.** Google stopped serving Gemini CLI's sign-in to personal accounts ("This client is no longer supported… migrate to Antigravity"), so adding a Gemini account failed. claude-nonstop now signs in the way Antigravity does: Google's own sign-in page, and the account is set up on its own plan (the free tier, or Google AI Pro / Ultra). Nothing else needs to be installed; Gemini CLI is no longer used. An account signed in the old way asks to be signed in again. The current Antigravity version is read from its download page, as Google refuses old ones. Google's sign-in client ships sealed rather than written out, and is unsealed into your encrypted vault the first time you sign in.
+- **Every model a Google account offers is in Settings.** **On a Gemini line** lists each signed-in account's own models under its name, and a request for a model the account offers keeps it (Claude and GPT-OSS models too, on plans that include them). Models a plan doesn't include, image models and the like are left out, and models Google gives the same name are told apart by their ids.
+
 ## [1.25.0](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.25.0) · 2026-12-11
 
 - **Chrome connector: Claude works in your own Chrome, with your logins.** The desktop app's built-in browser can't import Chrome cookies when it runs on the gateway (the app turns that off in third-party mode). Add **Chrome** from Browse Connectors instead: it runs Google's Chrome DevTools MCP on this computer, attached to the Chrome you're already using, so every site you're signed in to just works, with nothing copied. Turn on remote debugging once at chrome://inspect/#remote-debugging and allow the connection when Chrome asks. Usage statistics and update checks of the server are off.
