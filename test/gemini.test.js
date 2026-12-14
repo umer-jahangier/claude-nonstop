@@ -32,7 +32,7 @@ function startFakeGemini() {
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(v));
       };
-      if (req.url === '/v1internal:fetchAvailableModels') return json(200, kind === 'claude' ? { models: { 'gemini-3-pro-high': { displayName: 'Gemini 3 Pro (High)', quotaInfo: { remainingFraction: 0.75 } }, 'claude-sonnet-4-6': { displayName: 'Claude Sonnet 4.6', quotaInfo: { remainingFraction: 1 } }, 'claude-opus-5-5-disabled': { displayName: 'Claude Opus 5.5', disabled: true }, 'gemini-x-pic': { displayName: 'Pic' }, chat_20706: {}, 'gemini-2.5-flash-image': {} }, imageGenerationModelIds: ['gemini-x-pic'] } : { models: {} });
+      if (req.url === '/v1internal:fetchAvailableModels') return json(200, kind === 'claude' ? { models: { 'gemini-3-pro-high': { displayName: 'Gemini 3 Pro (High)', quotaInfo: { remainingFraction: 0.75 } }, 'claude-sonnet-4-6': { displayName: 'Claude Sonnet 4.6', quotaInfo: { remainingFraction: 1 } }, 'claude-opus-5-5-disabled': { displayName: 'Claude Opus 5.5', disabled: true, tagTitle: 'Paid plan' }, 'gemini-x-pic': { displayName: 'Pic' }, chat_20706: {}, 'gemini-2.5-flash-image': {} }, imageGenerationModelIds: ['gemini-x-pic'] } : { models: {} });
       if (req.method === 'GET') return json(kind === 'ok' ? 200 : 400, kind === 'ok' ? { models: [{ name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }] } : { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'daily') return json(429, { error: { code: 429, message: 'Quota exceeded for metric generate_content_free_tier_requests, limit: 50 per day', status: 'RESOURCE_EXHAUSTED' } });
       if (kind === 'limit') return json(429, { error: { code: 429, message: 'You have exhausted your capacity on this model. Your quota will reset after 3h.', status: 'RESOURCE_EXHAUSTED' } });
@@ -266,6 +266,17 @@ test('a Google account serves the models Code Assist offers it, Claude ones incl
   assert.deepEqual(state.load().googleModels['gem-claude-0'].list, [['gemini-3-pro-high', 'Gemini 3 Pro (High)'], ['claude-sonnet-4-6', 'Claude Sonnet 4.6']]);
   const ids = JSON.parse((await call(`${base}/v1/models`, { headers: { authorization: `Bearer ${token}` } })).body).data.map((m) => m.id);
   assert.ok(ids.includes('claude-sonnet-4-6') && ids.includes('gemini-3-pro-high'));
+  // Listed by Google but not on the plan: kept with Google's reason, shown greyed out in
+  // Settings, logged, and never offered to tools or sent.
+  assert.deepEqual(state.load().googleModels['gem-claude-0'].locked, [['claude-opus-5-5-disabled', 'Claude Opus 5.5', 'Paid plan']]);
+  assert.ok(!ids.includes('claude-opus-5-5-disabled'));
+  const ui = require('../src/ui');
+  const { createContext } = require('../src/server');
+  const picker = (await ui.route('GET', '/api/state', {}, createContext())).settings.modelChoices.gemini.filter((m) => m[2] === 'Google account: Gemini claude');
+  assert.deepEqual(picker.map((m) => m[0]), ['gemini-3-pro-high', 'claude-sonnet-4-6', 'claude-opus-5-5-disabled']);
+  assert.equal(picker[2][3], 'Paid plan');
+  const logged = require('fs').readFileSync(require('../src/paths').LOG, 'utf8');
+  assert.match(logged, /gem-claude-0 is offered 2 models: gemini-3-pro-high, claude-sonnet-4-6; listed but not on its plan: claude-opus-5-5-disabled \(Paid plan\)/);
 });
 
 test('a Google sign-in opens with Antigravity\'s client and scopes, and needs nothing installed', async () => {

@@ -21,7 +21,8 @@ function load() {
     desktopLimitedAt: s.desktopLimitedAt || null,
     usage: s.usage || {},
     chatgptModels: s.chatgptModels || {},
-    // The models each Google account's Code Assist offered last (google-auth.js): { list: [[id, name]], at }.
+    // The models each Google account's Code Assist offered last (google-auth.js):
+    // { list: [[id, name]], locked: [[id, name, reason]] (listed but not on its plan), at }.
     googleModels: s.googleModels || {},
     // The current Antigravity version, read from its download page (google-auth.js).
     antigravityVersion: s.antigravityVersion || null,
@@ -52,7 +53,7 @@ const recordUsage = (id, usage) => update((s) => (s.usage[id] = usage));
 // The model names a ChatGPT account's backend listed last (see chatgpt-models.js).
 const recordModels = (provider, list) => update((s) => (s.models[provider] = { list, at: Date.now() }));
 const recordChatgptModels = (id, slugs) => update((s) => (s.chatgptModels[id] = { slugs, at: Date.now() }));
-const recordGoogleModels = (id, list) => update((s) => (s.googleModels[id] = { list, at: Date.now() }));
+const recordGoogleModels = (id, list, locked = []) => update((s) => (s.googleModels[id] = { list, locked, at: Date.now() }));
 const setAntigravityVersion = (v) => update((s) => (s.antigravityVersion = v));
 
 function isCoolingDown(id, minutes) {

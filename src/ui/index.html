@@ -1368,12 +1368,15 @@ async function applyConnectors(done) {
 
 function renderModelChoices(select, choices, value) {
   const groups = new Map();
-  for (const [id, name, group] of choices) {
+  // A fourth item is why the model can't be picked (not on the account's plan): it's shown
+  // greyed out with that reason, after the ones that can.
+  for (const [id, name, group, locked] of choices) {
     if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push([id, name]);
+    groups.get(group).push([id, name, locked]);
   }
-  if (value && !choices.some((c) => c[0] === value)) groups.set('As set', [[value, value]]);
-  select.innerHTML = [...groups].map(([group, items]) => `<optgroup label="${esc(group)}">${items.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')}</optgroup>`).join('');
+  if (value && !choices.some((c) => c[0] === value && !c[3])) groups.set('As set', [[value, value]]);
+  const option = ([id, name, locked]) => (locked ? `<option value="${esc(id)}" disabled>${esc(name)} · ${esc(locked)}</option>` : `<option value="${esc(id)}">${esc(name)}</option>`);
+  select.innerHTML = [...groups].map(([group, items]) => `<optgroup label="${esc(group)}">${[...items.filter((i) => !i[2]), ...items.filter((i) => i[2])].map(option).join('')}</optgroup>`).join('');
   select.value = value || '';
 }
 

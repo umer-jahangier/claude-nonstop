@@ -2,6 +2,10 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
+## [1.26.2](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.2) · 2026-12-15
+
+- **Every model Google lists for a Google account is in Settings.** Models Google lists for the account but leaves off its plan (Claude on the free tier, say) used to be hidden; they now show greyed out under the account in **On a Gemini line**, with Google's own reason (such as "Paid plan"), as Antigravity shows them. They are never sent. The log records what each account is offered whenever that changes, so a missing model can be traced to the account's plan.
+
 ## [1.26.1](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.1) · 2026-12-14
 
 - **Pick the effort each kind of line thinks at.** Settings → **Default models and effort** has an effort beside each model: Low to Max on a Claude line, Low to Extra high on an OpenAI line, Low or High on a Gemini line. It applies to every request that thinks on that kind of line (Gemini models always do); **Tool decides** keeps the effort the tool asked for. The effort Claude Code sets now also reaches a Gemini or OpenAI line, where it used to be dropped.

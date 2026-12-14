@@ -121,6 +121,8 @@ function modelChoices(cfg, s) {
     if (a.kind !== 'gemini') continue;
     const listed = (s.googleModels || {})[a.id];
     for (const [id, name] of (listed && listed.list) || []) if (!seenGemini.has(id) && seenGemini.add(id)) gemini.push([id, name, `Google account: ${a.label}`]);
+    // Listed by Google but not on the account's plan: shown greyed out with Google's reason.
+    for (const [id, name, reason] of (listed && listed.locked) || []) gemini.push([id, name, `Google account: ${a.label}`, reason]);
   }
   return { anthropic: models.list('anthropic').map(([id, name]) => [id, name, 'Claude']), openai, gemini };
 }

@@ -238,7 +238,14 @@ async function availableModels(creds) {
       resetsAt: q.resetTime ? Date.parse(q.resetTime) : null,
     });
   }
-  return out.sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+  out.sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+  // Models Google lists for the account but not on its plan (Antigravity shows them greyed
+  // out), with Google's own reason: kept apart, so they're shown and never sent.
+  out.locked = entries
+    .filter(([id, m]) => id && servable(id) && !notChat.has(id) && m && !m.isInternal && (m.disabled || /-disabled$/.test(id)))
+    .map(([id, m]) => ({ id, name: m.displayName || prettyId(id.replace(/-disabled$/, '')), reason: m.tagTitle || m.tagDescription || 'not on this plan' }))
+    .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+  return out;
 }
 const prettyId = (id) => id.split('-').map((w) => (/^(gemini|claude|gpt)$/i.test(w) ? (w === 'gpt' ? 'GPT' : w[0].toUpperCase() + w.slice(1)) : /^\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ');
 
@@ -247,9 +254,18 @@ async function models(accountId, creds, { force = false } = {}) {
   const had = modelCache.get(accountId);
   if (had && !force && Date.now() - had.at < MODELS_FRESH_MS) return had.models;
   const list = await availableModels(creds);
-  if (list.length) {
+  if (list.length || list.locked.length) {
     modelCache.set(accountId, { at: Date.now(), models: list });
-    require('./state').recordGoogleModels(accountId, list.map((m) => [m.id, m.name || m.id]));
+    const state = require('./state');
+    const before = state.load().googleModels[accountId];
+    const usable = list.map((m) => [m.id, m.name || m.id]);
+    const locked = list.locked.map((m) => [m.id, m.name, m.reason]);
+    state.recordGoogleModels(accountId, usable, locked);
+    // Logged when it changes, so the log says what Google offers each account.
+    const ids = (l) => l.map((m) => m[0]).join(', ');
+    if (!before || ids(before.list || []) !== ids(usable) || ids(before.locked || []) !== ids(locked)) {
+      log(`google-auth: ${accountId} is offered ${usable.length} models: ${ids(usable) || 'none'}${locked.length ? `; listed but not on its plan: ${list.locked.map((m) => `${m.id} (${m.reason})`).join(', ')}` : ''}`);
+    }
   }
   return list;
 }
