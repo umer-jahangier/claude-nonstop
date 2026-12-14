@@ -378,3 +378,49 @@ test('the Google client ships sealed and is unsealed into the vault on first use
   assert.equal(kept.id, c.id);
   assert.equal(kept.sealed, sealed.fingerprint(require('../src/oauth-clients').antigravity));
 });
+
+test('the effort set in Settings goes out on each kind of line; Tool decides leaves the client its own', async () => {
+  const setEffort = (efforts) => config.update((c) => (c.efforts = { anthropic: '', openai: '', gemini: '', ...efforts }));
+  try {
+    // A Gemini line: always, as Gemini models always think.
+    useLines(['key', GEMINI_KEY('ok')]);
+    setEffort({ gemini: 'low' });
+    await messages();
+    assert.deepEqual(fake.requests[0].body.generationConfig.thinkingConfig, { includeThoughts: true, thinkingLevel: 'low' });
+
+    // A Claude line, passed through: a request that thinks gets the effort; one that doesn't stays as it was.
+    useLines(['key', testKey('ok')]);
+    setEffort({ anthropic: 'max' });
+    await messages('claude-sonnet-5-5', { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } });
+    let sent = JSON.parse(api.requests[api.requests.length - 1].body);
+    assert.deepEqual(sent.thinking, { type: 'adaptive' });
+    assert.equal(sent.output_config.effort, 'max');
+    await messages('claude-sonnet-5-5');
+    sent = JSON.parse(api.requests[api.requests.length - 1].body);
+    assert.equal(sent.output_config, undefined, 'a request that does not think is left alone');
+
+    // Tool decides: the client's own effort.
+    setEffort({});
+    await messages('claude-sonnet-5-5', { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } });
+    assert.equal(JSON.parse(api.requests[api.requests.length - 1].body).output_config.effort, 'low');
+
+    // Claude Code's own effort now reaches a Gemini line too.
+    useLines(['key', GEMINI_KEY('ok')]);
+    await messages('claude-sonnet-5-5', { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } });
+    assert.equal(fake.requests[0].body.generationConfig.thinkingConfig.thinkingLevel, 'low');
+  } finally {
+    setEffort({});
+  }
+});
+
+test('Settings takes only the efforts a kind of line offers', async () => {
+  const ui = require('../src/ui');
+  const { createContext } = require('../src/server');
+  const ctx = createContext();
+  await ui.route('PATCH', '/api/settings', { efforts: { anthropic: 'xhigh', gemini: 'high' } }, ctx);
+  assert.deepEqual(config.load().efforts, { anthropic: 'xhigh', openai: '', gemini: 'high' });
+  await assert.rejects(ui.route('PATCH', '/api/settings', { efforts: { gemini: 'max' } }, ctx), /don't take that effort/);
+  const s = await ui.route('GET', '/api/state', {}, ctx);
+  assert.deepEqual(s.settings.effortChoices.gemini.map(([v]) => v), ['low', 'high']);
+  await ui.route('PATCH', '/api/settings', { efforts: { anthropic: '', gemini: '' } }, ctx);
+});

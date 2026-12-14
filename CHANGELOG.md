@@ -2,6 +2,11 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
+## [1.26.1](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.1) · 2026-12-14
+
+- **Pick the effort each kind of line thinks at.** Settings → **Default models and effort** has an effort beside each model: Low to Max on a Claude line, Low to Extra high on an OpenAI line, Low or High on a Gemini line. It applies to every request that thinks on that kind of line (Gemini models always do); **Tool decides** keeps the effort the tool asked for. The effort Claude Code sets now also reaches a Gemini or OpenAI line, where it used to be dropped.
+- **A scratch copy can no longer take your vault key.** Run with `CLAUDE_NONSTOP_HOME` set to another folder, claude-nonstop shared the macOS Keychain entry of the usual folder and, on its first run, wrote a new key over it, so the usual vault couldn't be opened after the next restart. Each folder now has its own entry, and a key already stored is never written over.
+
 ## [1.26.0](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.0) · 2026-12-14
 
 - **Gemini accounts sign in again, on the free tier too.** Google stopped serving Gemini CLI's sign-in to personal accounts ("This client is no longer supported… migrate to Antigravity"), so adding a Gemini account failed. claude-nonstop now signs in the way Antigravity does: Google's own sign-in page, and the account is set up on its own plan (the free tier, or Google AI Pro / Ultra). Nothing else needs to be installed; Gemini CLI is no longer used. An account signed in the old way asks to be signed in again. The current Antigravity version is read from its download page, as Google refuses old ones. Google's sign-in client ships sealed rather than written out, and is unsealed into your encrypted vault the first time you sign in.

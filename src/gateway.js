@@ -372,6 +372,25 @@ function asPlainApiBody(body) {
 
 // The model a line answers a request with: the one asked for when it's from the line's own
 // service, else the line's default (an alias in `modelAliases` is applied first).
+// The effort set in Settings for this kind of line, when it applies to this request: one
+// that thinks (Gemini models always do). Null leaves the client's own effort as it is.
+function effortFor(provider, parsed, cfg) {
+  const effort = cfg.efforts && cfg.efforts[provider.id];
+  if (!effort || !(provider.efforts || []).some(([v]) => v === effort)) return null;
+  return provider.id === 'gemini' || parsed.reasoning ? effort : null;
+}
+
+// The request as it goes out on a line, with that line's effort: the parsed form, the JSON
+// and the raw body (each untouched when no effort is set).
+function withLineEffort(effort, inbound, parsed, json, body) {
+  if (!effort) return { parsed, json, body };
+  const p = { ...parsed, reasoning: { ...(parsed.reasoning || {}), effort } };
+  let j = json;
+  if (inbound === 'messages') j = translate.FORMATS.messages.withEffort(json, effort);
+  else if (inbound === 'responses') j = { ...json, reasoning: { ...(json.reasoning || {}), effort } };
+  return { parsed: p, json: j, body: j === json ? body : Buffer.from(JSON.stringify(j)) };
+}
+
 function modelFor(requested, provider, cfg) {
   const aliases = cfg.modelAliases || {};
   const model = aliases[requested] || requested;
@@ -766,6 +785,8 @@ async function handle(req, res, ctx) {
     const wire = provider.wire;
     const model = modelFor(requested, provider, cfg);
     const sameFormat = inbound === wire && model === requested;
+    // The request with this line's effort from Settings, if one is set and applies.
+    const lineReq = withLineEffort(effortFor(provider, parsed, cfg), inbound, parsed, json, body);
     const chatgpt = line.kind === 'account' && provider.id === 'openai';
     const gemini = provider.id === 'gemini';
     // The Codex backend and Gemini are always asked for a stream; it's read back whole for a
@@ -784,19 +805,19 @@ async function handle(req, res, ctx) {
     const geminiFallbacks = [...providers.gemini.fallbackModels];
     // A Gemini body for a model: plain for the Gemini API, wrapped for Code Assist.
     const geminiBody = (m) => {
-      const req = translate.writeRequest('gemini', parsed, { model: m });
+      const req = translate.writeRequest('gemini', lineReq.parsed, { model: m });
       return Buffer.from(JSON.stringify(geminiAuth.token ? googleAuth.wrap(m, geminiAuth.project, { ...req, sessionId: geminiAuth.session }) : req));
     };
     const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssistChat()}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
     // Whatever format it came in, a request to the Codex backend is shaped the same way.
-    const chatgptBody = (m) => asResponsesBody(inbound === 'responses' ? json : translate.writeRequest('responses', { ...parsed, stream: true }, { model: m, store: false, stream: true, includeEncrypted: true }), m, { chatgpt: true });
+    const chatgptBody = (m) => asResponsesBody(inbound === 'responses' ? lineReq.json : translate.writeRequest('responses', { ...lineReq.parsed, stream: true }, { model: m, store: false, stream: true, includeEncrypted: true }), m, { chatgpt: true });
     if (line.kind === 'account' && provider.id === 'anthropic') {
       const { token: t, why } = await claudeToken(item, cfg);
       if (!t) {
         log(`gateway: ${label}: ${why}; trying the next line`);
         continue;
       }
-      const messagesBody = sameFormat ? withoutForeignReasoning(body, 'messages') : Buffer.from(JSON.stringify(translate.writeRequest('messages', parsed, { model })));
+      const messagesBody = sameFormat ? withoutForeignReasoning(lineReq.body, 'messages') : Buffer.from(JSON.stringify(translate.writeRequest('messages', lineReq.parsed, { model })));
       outBody = client === 'claude' ? asClaudeCodeBody(messagesBody) : asSignInBody(messagesBody);
       url = `${cfg.upstream}/v1/messages`;
       headers = claudeAccountHeaders(req.headers, sameFormat, t, outBody.length, { asClaudeCode: client === 'claude' });
@@ -840,12 +861,12 @@ async function handle(req, res, ctx) {
         url = geminiUrl(geminiModel);
         headers = geminiHeaders(geminiAuth, outBody.length);
       } else if (provider.id === 'anthropic') {
-        outBody = asPlainApiBody(sameFormat ? withoutForeignReasoning(body, 'messages') : Buffer.from(JSON.stringify(translate.writeRequest('messages', parsed, { model }))));
+        outBody = asPlainApiBody(sameFormat ? withoutForeignReasoning(lineReq.body, 'messages') : Buffer.from(JSON.stringify(translate.writeRequest('messages', lineReq.parsed, { model }))));
         url = `${cfg.upstream}/v1/messages`;
         headers = claudeKeyHeaders(req.headers, sameFormat, item.key, outBody.length);
       } else {
         // A Responses request for the model it named goes to OpenAI exactly as it came.
-        outBody = inbound === 'responses' ? (sameFormat ? withoutForeignReasoning(body, 'responses') : asResponsesBody(json, model, { chatgpt: false })) : Buffer.from(JSON.stringify(translate.writeRequest('responses', parsed, { model, store: false })));
+        outBody = inbound === 'responses' ? (sameFormat ? withoutForeignReasoning(lineReq.body, 'responses') : asResponsesBody(lineReq.json, model, { chatgpt: false })) : Buffer.from(JSON.stringify(translate.writeRequest('responses', lineReq.parsed, { model, store: false })));
         url = `${providers.openai.upstream(cfg)}/responses`;
         headers = openaiKeyHeaders(req.headers, sameFormat, item.key, outBody.length);
       }

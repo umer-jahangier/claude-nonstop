@@ -66,3 +66,23 @@ test('the operating system credential store keeps the vault key', (t) => {
   assert.doesNotMatch(result.label, /file/, `expected an OS store, got ${result.label}`);
   assert.ok(BIN);
 });
+
+test('a scratch folder never shares, or writes over, the usual keychain entry', () => {
+  const os = require('os');
+  const home = fs.mkdtempSync(`${os.tmpdir()}/cn-scratch-`);
+  // A key already in the store for that folder (the file store here) is taken up, not replaced.
+  fs.writeFileSync(`${home}/master.key`, `${'ab'.repeat(32)}\n`);
+  const env = { ...process.env, CLAUDE_NONSTOP_HOME: home, CLAUDE_NONSTOP_KEYSTORE: 'file' };
+  delete env.CLAUDE_NONSTOP_KEYCHAIN_SERVICE;
+  const script = `
+    const keystore = require(${JSON.stringify(require.resolve('../src/keystore'))});
+    console.log(JSON.stringify({ service: keystore.SERVICE, key: keystore.masterKey().toString('hex') }));
+  `;
+  const r = spawnSync(process.execPath, ['-e', script], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout.trim());
+  assert.notEqual(out.service, 'claude-nonstop');
+  assert.match(out.service, /^claude-nonstop:[0-9a-f]{12}$/);
+  assert.equal(out.key, 'ab'.repeat(32), 'the key already stored is kept');
+  assert.equal(fs.readFileSync(`${home}/master.key`, 'utf8').trim(), 'ab'.repeat(32));
+});

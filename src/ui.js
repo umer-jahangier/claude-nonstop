@@ -162,7 +162,7 @@ function snapshot(ctx) {
     // Your relay order, accounts and keys mixed, as "account:<id>" / "key:<id>".
     order: relay.lines(cfg, v.keys).map((l) => relay.lineId(l.type, l.item.id)),
     pinned: cfg.pinned || null,
-    settings: { cooldownMinutes: cfg.cooldownMinutes, accountRecheckMinutes: cfg.accountRecheckMinutes, models: cfg.models, modelChoices: modelChoices(cfg, s), codexAuthFound: Boolean(openaiAuth.readCodexAuth()), desktopStrictSandbox: Boolean(cfg.desktopStrictSandbox), desktopSsh: cfg.desktopSsh !== false, desktopConnectors: (cfg.desktopConnectors || []).map((e) => ({ ...e, signIn: require('./connectorcatalog').describeAuth(e, v) })), desktopAccount: cfg.desktopAccount || 'default', desktopAlerts: cfg.desktopAlerts !== false },
+    settings: { cooldownMinutes: cfg.cooldownMinutes, accountRecheckMinutes: cfg.accountRecheckMinutes, models: cfg.models, modelChoices: modelChoices(cfg, s), efforts: cfg.efforts, effortChoices: Object.fromEntries(['anthropic', 'openai', 'gemini'].map((id) => [id, providers.byId(id).efforts])), codexAuthFound: Boolean(openaiAuth.readCodexAuth()), desktopStrictSandbox: Boolean(cfg.desktopStrictSandbox), desktopSsh: cfg.desktopSsh !== false, desktopConnectors: (cfg.desktopConnectors || []).map((e) => ({ ...e, signIn: require('./connectorcatalog').describeAuth(e, v) })), desktopAccount: cfg.desktopAccount || 'default', desktopAlerts: cfg.desktopAlerts !== false },
     traffic: events.stats(),
     shell: shell.status(),
     service: service.status(),
@@ -562,6 +562,14 @@ function editSettings(body) {
         const model = body.models[id].trim();
         if (!model || model.length > 80 || !/^[\w.:/-]+$/.test(model)) throw httpError(400, 'Give a model name, like claude-sonnet-5-5 or gpt-5.5.');
         c.models = { ...c.models, [id]: model };
+      }
+    }
+    if (body.efforts && typeof body.efforts === 'object') {
+      for (const id of ['anthropic', 'openai', 'gemini']) {
+        if (typeof body.efforts[id] !== 'string') continue;
+        const effort = body.efforts[id];
+        if (effort && !providers.byId(id).efforts.some(([v]) => v === effort)) throw httpError(400, `${providers.byId(id).name} lines don't take that effort.`);
+        c.efforts = { ...c.efforts, [id]: effort };
       }
     }
     if (typeof body.desktopStrictSandbox === 'boolean') c.desktopStrictSandbox = body.desktopStrictSandbox;

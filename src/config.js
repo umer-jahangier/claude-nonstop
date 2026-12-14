@@ -21,6 +21,8 @@ const DEFAULTS = {
   desktopAlerts: true, // say when to switch the desktop app between that account and API keys
   // The model a line answers with when the request asked for one from the other service.
   models: { anthropic: 'claude-sonnet-5-5', openai: 'gpt-5.5', gemini: 'gemini-3.1-pro-preview' },
+  // The effort each kind of line thinks at, set in Settings; '' leaves the tool's own.
+  efforts: { anthropic: '', openai: '', gemini: '' },
   modelAliases: {}, // requested model name -> the one to use, applied before the family check
   // The desktop app's SSH sessions reach the gateway through a reverse tunnel: on each host
   // named here, the server's 127.0.0.1:sshTunnelPort leads back to this computer's (ssh.js).
@@ -34,6 +36,7 @@ function load() {
   const saved = readJson(paths.CONFIG, {});
   const cfg = { ...DEFAULTS, ...saved };
   cfg.models = { ...DEFAULTS.models, ...(saved.models || {}) };
+  cfg.efforts = { ...DEFAULTS.efforts, ...(saved.efforts || {}) };
   cfg.sshHosts = Array.isArray(saved.sshHosts) ? saved.sshHosts : [];
   cfg.accounts = Array.isArray(saved.accounts) && saved.accounts.length ? saved.accounts : [{ ...DEFAULT_ACCOUNT }];
   if (process.env.CLAUDE_NONSTOP_PORT) cfg.port = Number(process.env.CLAUDE_NONSTOP_PORT);

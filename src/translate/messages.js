@@ -51,7 +51,12 @@ function readRequest(json) {
     description: t.description || '',
     parameters: t.input_schema || { type: 'object', properties: {} },
   }));
-  const thinking = json.thinking && json.thinking.type === 'enabled' ? { effort: json.thinking.budget_tokens >= 16000 ? 'high' : json.thinking.budget_tokens >= 4000 ? 'medium' : 'low' } : null;
+  const thinking =
+    json.thinking && json.thinking.type === 'enabled'
+      ? { effort: json.thinking.budget_tokens >= 16000 ? 'high' : json.thinking.budget_tokens >= 4000 ? 'medium' : 'low' }
+      : (json.thinking && json.thinking.type === 'adaptive') || (json.output_config && json.output_config.effort)
+        ? { effort: (json.output_config && json.output_config.effort) || 'high' }
+        : null;
   return {
     model: json.model,
     stream: Boolean(json.stream),
@@ -330,4 +335,19 @@ function streamWriter({ model }) {
 
 const errorBody = (type, message) => ({ type: 'error', error: { type, message } });
 
-module.exports = { readRequest, writeRequest, readAnswer, writeAnswer, streamReader, streamWriter, errorBody, mergeTurns };
+// A Messages body as the client sent it, with the effort set in Settings: a budget for an
+// older model, adaptive thinking at that effort for a current one.
+function withEffort(json, effort) {
+  const out = { ...json };
+  if (BUDGET_MODELS.test(String(json.model))) {
+    const budget = BUDGET[effort] || BUDGET.medium;
+    out.thinking = { type: 'enabled', budget_tokens: budget };
+    if (!out.max_tokens || out.max_tokens <= budget) out.max_tokens = budget + 4096;
+  } else {
+    out.thinking = { type: 'adaptive' };
+    out.output_config = { ...(json.output_config || {}), effort: EFFORTS.has(effort) ? effort : 'high' };
+  }
+  return out;
+}
+
+module.exports = { readRequest, writeRequest, readAnswer, writeAnswer, streamReader, streamWriter, errorBody, mergeTurns, withEffort };

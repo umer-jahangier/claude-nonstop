@@ -11,7 +11,15 @@ const { spawnSync } = require('child_process');
 const paths = require('./paths');
 const { readJson, writeJson, ensureHome } = require('./files');
 
-const SERVICE = process.env.CLAUDE_NONSTOP_KEYCHAIN_SERVICE || 'claude-nonstop';
+// The keychain entry is the folder's own: the usual folder keeps the plain name, and any
+// other (CLAUDE_NONSTOP_HOME set to a scratch folder, say) gets one named after its path, so
+// it can never take the usual folder's key.
+const os = require('os');
+const path = require('path');
+const DEFAULT_HOME = path.join(os.homedir(), '.claude-nonstop');
+const SERVICE =
+  process.env.CLAUDE_NONSTOP_KEYCHAIN_SERVICE ||
+  (path.resolve(paths.HOME) === path.resolve(DEFAULT_HOME) ? 'claude-nonstop' : `claude-nonstop:${crypto.createHash('sha256').update(path.resolve(paths.HOME)).digest('hex').slice(0, 12)}`);
 const ACCOUNT = 'vault-master-key';
 
 function run(cmd, args, input) {
@@ -113,11 +121,20 @@ function masterKey() {
   }
   // First run: use the strongest store that works on this machine and remember the
   // choice, so a later run never looks somewhere else and mistakes the vault for empty.
-  const hex = crypto.randomBytes(32).toString('hex');
+  // A key already in that store is taken up, never written over: it may be the one that
+  // opens a vault, and a lost key can't be got back.
   const order = process.env.CLAUDE_NONSTOP_KEYSTORE ? [process.env.CLAUDE_NONSTOP_KEYSTORE] : ['keychain', 'dpapi', 'secret-service', 'file'];
   for (const name of order) {
     const backend = backends[name];
-    if (backend && backend.usable() && backend.write(hex) && backend.read() === hex) {
+    if (!backend || !backend.usable()) continue;
+    const existing = backend.read();
+    if (/^[0-9a-f]{64}$/.test(existing || '')) {
+      writeJson(paths.KEYSTORE, { backend: name });
+      cached = Buffer.from(existing, 'hex');
+      return cached;
+    }
+    const hex = crypto.randomBytes(32).toString('hex');
+    if (backend.write(hex) && backend.read() === hex) {
       writeJson(paths.KEYSTORE, { backend: name });
       cached = Buffer.from(hex, 'hex');
       return cached;
@@ -138,4 +155,4 @@ function removeMasterKey() {
   cached = null;
 }
 
-module.exports = { masterKey, describe, removeMasterKey };
+module.exports = { masterKey, describe, removeMasterKey, SERVICE };

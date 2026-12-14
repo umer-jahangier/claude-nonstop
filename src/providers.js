@@ -219,6 +219,11 @@ const gemini = {
   isModelRefusal: (status, body) => (status === 400 || status === 403 || status === 404) && /model|not found|not supported|NOT_FOUND|preview/i.test(String(body)) && !/API key/i.test(String(body)),
 };
 
+// The effort levels Settings offers for each kind of line, [value, label].
+anthropic.efforts = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Max']];
+openai.efforts = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high']];
+gemini.efforts = [['low', 'Low'], ['high', 'High']];
+
 const PROVIDERS = { anthropic, openai, gemini };
 
 const byId = (id) => PROVIDERS[id] || anthropic;

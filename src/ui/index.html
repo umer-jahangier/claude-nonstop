@@ -294,6 +294,8 @@ main { max-width: 1080px; margin: 0 auto; padding: 12px 20px 72px 44px; }
 .field label.check { width: auto; flex: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .model-input { flex: none; width: 190px; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: var(--fill); color: var(--label); font-family: var(--mono); font-size: 0.8125rem; letter-spacing: 0; text-align: right; }
 .model-input:focus-visible { outline-offset: 0; }
+.model-pair { flex: none; display: flex; gap: 6px; }
+.model-input.effort-input { width: 118px; }
 /* A select's open list takes the select's text colour but not always a matching background,
    which left white text on a white list in dark mode. Both are set for every list here. */
 select option, select optgroup { background-color: #ffffff; color: #1d1d1f; }
@@ -875,22 +877,22 @@ main { position: relative; z-index: 1; }
       </form>
       <div class="group"><button class="row-btn" type="button" data-act="recheck-everything" data-fk="forget">Forget All Cooldowns</button></div>
       <p class="group-foot">Changes save as you make them. Forgetting cooldowns tries every key and account again on the next session.</p>
-      <div class="group-head"><h2>Default models</h2></div>
+      <div class="group-head"><h2>Default models and effort</h2></div>
       <form class="group list flat" id="models-form">
         <label class="row field-row" for="model-anthropic">
           <span class="row-text"><span class="row-title">On a Claude line</span><span class="row-sub">When a tool asks for a GPT model (Codex, Cursor) and a Claude account or key answers</span></span>
-          <select class="model-input" id="model-anthropic" name="anthropic"></select>
+          <span class="model-pair"><select class="model-input" id="model-anthropic" name="anthropic"></select><select class="model-input effort-input" id="effort-anthropic" name="effort-anthropic" aria-label="Effort"></select></span>
         </label>
         <label class="row field-row" for="model-openai">
           <span class="row-text"><span class="row-title">On an OpenAI line</span><span class="row-sub">When a tool asks for a Claude or Gemini model and a ChatGPT account or OpenAI key answers</span></span>
-          <select class="model-input" id="model-openai" name="openai"></select>
+          <span class="model-pair"><select class="model-input" id="model-openai" name="openai"></select><select class="model-input effort-input" id="effort-openai" name="effort-openai" aria-label="Effort"></select></span>
         </label>
         <label class="row field-row" for="model-gemini">
           <span class="row-text"><span class="row-title">On a Gemini line</span><span class="row-sub">When a tool asks for a model a Gemini account or key doesn't serve. A Google account also offers Claude and GPT-OSS models</span></span>
-          <select class="model-input" id="model-gemini" name="gemini"></select>
+          <span class="model-pair"><select class="model-input" id="model-gemini" name="gemini"></select><select class="model-input effort-input" id="effort-gemini" name="effort-gemini" aria-label="Effort"></select></span>
         </label>
       </form>
-      <p class="group-foot">A request for a model from the line's own service keeps that model: Claude Code on a Claude account uses the model picked in Claude Code, Codex on a ChatGPT account the one picked in Codex. Each list is read from the service's own model list with your keys and sign-ins, so new models appear as they're released. If a Gemini line isn't given the model picked here (a preview, say), the gateway falls back to the next Gemini model it serves. These also set what Codex is told to use.</p>
+      <p class="group-foot">A request for a model from the line's own service keeps that model: Claude Code on a Claude account uses the model picked in Claude Code, Codex on a ChatGPT account the one picked in Codex. Each list is read from the service's own model list with your keys and sign-ins, so new models appear as they're released. If a Gemini line isn't given the model picked here (a preview, say), the gateway falls back to the next Gemini model it serves. The effort beside each model sets how hard that kind of line thinks on every request that thinks (Gemini models always do); Tool decides keeps the effort the tool asked for. These also set what Codex is told to use.</p>
       <div class="group-head"><h2>Claude desktop app</h2></div>
       <ul class="group list flat" id="desktop-prefs"></ul>
       <p class="group-foot">In third-party mode the desktop app keeps its Code sessions to a short list of sites unless told otherwise. claude-nonstop lets them reach any site, like a normal install. Turn Strict sandbox on to keep the restriction. Changing it updates the app's settings: on a Mac, approve the updated profile in System Settings, then reopen the app.</p>
@@ -1384,6 +1386,13 @@ function renderSettings() {
   renderModelChoices($('#model-anthropic'), choices.anthropic, S.settings.models.anthropic);
   renderModelChoices($('#model-openai'), choices.openai, S.settings.models.openai);
   renderModelChoices($('#model-gemini'), choices.gemini || [], S.settings.models.gemini);
+  for (const id of ['anthropic', 'openai', 'gemini']) {
+    const select = document.getElementById(`effort-${id}`);
+    const levels = (S.settings.effortChoices || {})[id] || [];
+    const value = (S.settings.efforts || {})[id] || '';
+    select.innerHTML = [['', 'Tool decides'], ...levels].map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+    select.value = value;
+  }
   const facts = [
     ['Plain claude command', S.shell.installed ? 'On' : 'Off', S.shell.installed ? 'Runs through claude-nonstop, so sessions move on when a limit hits.' : 'Runs Claude Code directly. Turn it on with <code>claude-nonstop shell install</code>.'],
     ['Starts at login', S.service.installed ? 'On' : 'Off', S.service.installed ? 'The gateway starts when you log in and installs updates by itself.' : 'The gateway stops when you restart. Keep it on with <code>claude-nonstop service install</code>.'],
@@ -3573,7 +3582,7 @@ document.addEventListener('submit', async (event) => {
       await refresh();
       toast('Saved.');
     } else if (kind === 'models-form') {
-      await api('PATCH', '/api/settings', { models: { anthropic: String(data.anthropic || '').trim(), openai: String(data.openai || '').trim(), gemini: String(data.gemini || '').trim() || undefined } });
+      await api('PATCH', '/api/settings', { models: { anthropic: String(data.anthropic || '').trim(), openai: String(data.openai || '').trim(), gemini: String(data.gemini || '').trim() || undefined }, efforts: { anthropic: String(data['effort-anthropic'] || ''), openai: String(data['effort-openai'] || ''), gemini: String(data['effort-gemini'] || '') } });
       await refresh();
       toast('Saved.');
     }
