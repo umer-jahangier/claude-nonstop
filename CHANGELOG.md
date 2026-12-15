@@ -2,6 +2,10 @@
 
 Every release of claude-nonstop, newest first. Full notes, and the code at each version, are on the [releases page](https://github.com/umer-jahangier/claude-nonstop/releases). The installer and `claude-nonstop update` install the latest release; the npm package is [`@umer-jahangier/claude-nonstop`](https://www.npmjs.com/package/@umer-jahangier/claude-nonstop).
 
+## [1.26.5](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.5) · 2026-12-16
+
+- **A Google account's requests go out as Antigravity's own, not the client's.** A request on a Google account reaches Code Assist under Antigravity's identity, but it used to carry the client's system prompt word for word — so Code Assist saw "You are Claude Code, Anthropic's official CLI …" on a request it was told came from Antigravity. The system instruction is now Antigravity's own (its identity, guidelines and communication style, as Antigravity sends them); the client's own instructions still reach the model, moved into the first user turn with the blocks that name the client (the billing header and the "You are Claude Code …" identity line) dropped. The transport was already Antigravity's — the `antigravity/<version>` user-agent, the `agent` request envelope and Antigravity's OAuth client — so nothing in the request now marks it as the client's. A Gemini API key is a plain API line, not Antigravity, so it keeps the client's system prompt unchanged. `CLAUDE_NONSTOP_ANTIGRAVITY_SYSTEM` overrides the system instruction.
+
 ## [1.26.4](https://github.com/umer-jahangier/claude-nonstop/releases/tag/v1.26.4) · 2026-12-15
 
 - **A Google account talks to Google the way Antigravity does.** Antigravity sends a Google account on a free, AI Plus or AI Pro plan to Code Assist's daily address for everything (its setup, its model list, its quota and its messages), and only an account under Google Cloud's terms to the other one. claude-nonstop read every account's model list and quota from the other address, which can lag behind: models an AI Pro plan offers in Antigravity (Gemini 4 Neon and Carbon) could be missing from Settings. It now follows Antigravity's rule for each account.

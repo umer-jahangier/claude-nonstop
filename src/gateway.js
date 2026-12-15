@@ -370,6 +370,30 @@ function asPlainApiBody(body) {
   return Buffer.from(JSON.stringify(json));
 }
 
+// A Google account's requests go to Code Assist as Antigravity, so they must look like
+// Antigravity's — not the client's, which names the client (Claude Code's system prompt opens
+// "You are Claude Code, Anthropic's official CLI …"). The client's own instructions are kept but
+// moved into the first user turn, with the two blocks that mark them as Claude Code dropped (the
+// billing header and the bare identity line, the same ones asPlainApiBody handles); the
+// systemInstruction becomes Antigravity's own (google-auth.js). A Gemini API key isn't Antigravity,
+// so it keeps the client's system prompt unchanged.
+function deBrandSystem(system) {
+  if (!system) return '';
+  return String(system)
+    .split('\n\n')
+    .filter((b) => {
+      const t = b.trim();
+      return t && !BILLING_HEADER.test(t) && !IDENTITY_LINE.test(t);
+    })
+    .join('\n\n')
+    .trim();
+}
+function asAntigravity(parsed) {
+  const own = deBrandSystem(parsed.system);
+  const messages = own ? [{ role: 'user', content: [{ type: 'text', text: own }] }, ...(parsed.messages || [])] : parsed.messages;
+  return { ...parsed, system: googleAuth.agentSystem(), messages };
+}
+
 // The model a line answers a request with: the one asked for when it's from the line's own
 // service, else the line's default (an alias in `modelAliases` is applied first).
 // The effort set in Settings for this kind of line, when it applies to this request: one
@@ -824,7 +848,10 @@ async function handle(req, res, ctx) {
     };
     const geminiBody = (m) => {
       const e = geminiLevel(m);
-      const parsed = e && e !== (lineReq.parsed.reasoning || {}).effort ? { ...lineReq.parsed, reasoning: { ...lineReq.parsed.reasoning, effort: e } } : lineReq.parsed;
+      let parsed = e && e !== (lineReq.parsed.reasoning || {}).effort ? { ...lineReq.parsed, reasoning: { ...lineReq.parsed.reasoning, effort: e } } : lineReq.parsed;
+      // A Google account goes to Code Assist as Antigravity: Antigravity's own system instruction,
+      // the client's instructions moved into the first user turn. A Gemini API key is plain API.
+      if (geminiAuth.token) parsed = asAntigravity(parsed);
       const req = translate.writeRequest('gemini', parsed, { model: m });
       return Buffer.from(JSON.stringify(geminiAuth.token ? googleAuth.wrap(m, geminiAuth.project, { ...req, sessionId: geminiAuth.session }) : req));
     };

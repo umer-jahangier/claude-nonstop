@@ -217,6 +217,42 @@ test('a Google account goes through Code Assist; at its limit the gateway moves 
   assert.equal(state.load().inUse.line, `key:${keys.fingerprint(GEMINI_KEY('ok'))}`, 'the line in use follows the gateway to the next line');
 });
 
+test("a Google account sends Antigravity's system prompt, not the client's; the client's instructions move into the first turn", async () => {
+  useLines(['google', 'ok']);
+  const r = await messages('claude-sonnet-5-5', {
+    system: [
+      { type: 'text', text: 'x-anthropic-billing-header: cc_version=2.1.0' },
+      { type: 'text', text: "You are Claude Code, Anthropic's official CLI for Claude." },
+      { type: 'text', text: 'Be terse and use the tools.' },
+    ],
+  });
+  assert.equal(r.status, 200, r.body);
+  const sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
+  // systemInstruction is Antigravity's own, with no trace of the client's identity.
+  const si = sent.body.request.systemInstruction.parts.map((p) => p.text).join('\n');
+  assert.match(si, /You are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team\./);
+  assert.doesNotMatch(si, /Claude Code/);
+  // The client's own instructions ride in the first user turn, the billing header and the
+  // "You are Claude Code …" identity line stripped; the real first message follows.
+  const firstTurn = sent.body.request.contents[0];
+  assert.equal(firstTurn.role, 'user');
+  const text = firstTurn.parts.map((p) => p.text).join('\n');
+  assert.match(text, /Be terse and use the tools\./);
+  assert.match(text, /\bhi\b/);
+  assert.doesNotMatch(text, /You are Claude Code/);
+  assert.doesNotMatch(text, /x-anthropic-billing-header/);
+});
+
+test('a Gemini API key is plain API: the client system prompt is sent as is, not Antigravity', async () => {
+  useLines(['key', GEMINI_KEY('ok')]);
+  const r = await messages('gemini-2.5-pro', { system: "You are Claude Code, Anthropic's official CLI for Claude." });
+  assert.equal(r.status, 200, r.body);
+  const sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
+  const si = sent.body.systemInstruction.parts.map((p) => p.text).join('\n');
+  assert.match(si, /You are Claude Code/);
+  assert.doesNotMatch(si, /You are Antigravity/);
+});
+
 test('the model list offers Gemini models once a Gemini line is in the order', async () => {
   useLines(['key', GEMINI_KEY('ok')]);
   const r = await call(`${base}/v1/models`, { headers: { authorization: `Bearer ${token}` } });

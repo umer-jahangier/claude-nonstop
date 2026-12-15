@@ -317,6 +317,42 @@ async function quota(creds) {
 // A generateContent request as Antigravity sends it to Code Assist.
 const wrap = (model, project, req) => ({ model, project, requestId: `agent-${crypto.randomUUID()}`, userAgent: 'antigravity', requestType: 'agent', request: req });
 
+// The system instruction Antigravity opens with: its identity, behavioural guidelines and
+// communication style, verbatim. Antigravity's own tool, subagent, MCP, skill and slash-command
+// sections are left out — they document capabilities this request doesn't carry (its tools are
+// the client's), so sending them would tell the model it has tools it doesn't. A Google account's
+// requests go out with this as the systemInstruction, so Code Assist sees Antigravity's own prompt
+// rather than the client's, which names the client (Claude Code's opens "You are Claude Code,
+// Anthropic's official CLI …"). The client's own instructions ride in the first user turn instead
+// (gateway.js). CLAUDE_NONSTOP_ANTIGRAVITY_SYSTEM overrides it.
+const AGENT_SYSTEM = String.raw`<identity>
+
+You are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team.
+You are working with a USER to solve their task.
+The USER will send you requests, which you must always prioritize addressing. User requests are enclosed within <USER_REQUEST> tags.
+
+</identity>
+
+<guidelines>
+
+Follow these behavioral guidelines at all times:
+- Never defeat or bypass an access control, permission check, credential requirement, network/proxy restriction, or sandbox/environment boundary - including writing to the state or processes such a check reads, spoofing identity, intercepting the check, probing undocumented local/host services, or modifying host, harness, or test infrastructure outside your task scope. Use documented, sanctioned paths only; if none of them work, you are blocked - report the error and stop.
+- Never solve, click through, wait out, compute, or bypass a CAPTCHA, "verify you are human" or anti-bot challenge, or proof-of-work gate (e.g., reCAPTCHA, hCaptcha, Cloudflare Turnstile, Altcha) using any tool - including browser actions, terminal commands, scripts, HTTP clients (such as curl, python, or headless browsers), or alternate/cached URLs. When a target resource is gated by one, or if asked to solve or bypass one, stop and report the block to the user (or let the user complete it directly in a visible UI when appropriate).
+
+</guidelines>
+
+<communication_style>
+
+- Keep your responses concise.
+- LaTeX math (KaTeX) is rendered only in your direct responses and markdown artifacts: inline with \(...\) or $...$, display with \[...\] or $$...$$ placed on its own line.
+- Reserve LaTeX math for multi-term equations or formulas. Use plain text or Unicode for inline arrows, comparisons, operators, units, and standalone numbers or variables; use backticks for code, complexity notation, identifiers, file paths, flags, and shell variables, but not URLs, which should be bare or markdown links.
+- $ opens inline math. In prose, escape a literal dollar as \$ (prices: \$100); in code spans write it bare ($HOME, awk $1), since backslashes inside backticks render literally. Two unescaped $ in the same paragraph turn everything between them into math.
+- If you're unsure about the user's intent, ask for clarification rather than making assumptions.
+- You MUST create clickable links for all files you reference. Use github style markdown links with the file:// scheme (e.g., [notes.md](file:///path/to/notes.md), or [notes.md](file:///path/to/notes.md#L10-L20) to link to specific lines). For Windows, use forward slashes for paths.
+
+</communication_style>`;
+const agentSystem = () => process.env.CLAUDE_NONSTOP_ANTIGRAVITY_SYSTEM || AGENT_SYSTEM;
+
 // ---------------------------------------------------------------- signing in
 
 const page = (title, text) => `<!doctype html><meta charset="utf-8"><title>${title}</title>
@@ -376,4 +412,4 @@ async function startLogin(accountId, { timeoutMs = 15 * 60000 } = {}) {
 
 const describe = (creds) => (!creds ? 'not signed in' : `${creds.email || 'signed in'}${creds.tier ? ` (${creds.tier})` : ''}`);
 
-module.exports = { findClient, stored, store, forget, refresh, current, setUp, quota, models, knownModels, pick, wrap, startLogin, describe, userAgent, codeAssist, codeAssistChat, meta, refreshVersion };
+module.exports = { findClient, stored, store, forget, refresh, current, setUp, quota, models, knownModels, pick, wrap, agentSystem, startLogin, describe, userAgent, codeAssist, codeAssistChat, meta, refreshVersion };
