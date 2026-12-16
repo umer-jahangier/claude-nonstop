@@ -11,6 +11,17 @@ const { isolate, startFakeApi, testKey, call } = require('./helpers');
 isolate();
 
 const GEMINI_KEY = (kind) => `AIzaSyTest-${kind}-${'X'.repeat(30)}`;
+// Antigravity's sessionId: FNV-1a (64-bit) of the cascade_id, signed decimal.
+const fnvSessionId = (cascadeId) => {
+  let h = 0xcbf29ce484222325n;
+  const M = (1n << 64n) - 1n;
+  for (const b of Buffer.from(cascadeId, 'utf8')) {
+    h = (h ^ BigInt(b)) & M;
+    h = (h * 0x100000001b3n) & M;
+  }
+  return (h >= 1n << 63n ? h - (1n << 64n) : h).toString();
+};
+const UA_RE = /^antigravity\/\w+\/[\d.]+ \(aidev_client; os_type=\w+; arch=\w+; cl=\d+; auth_method=\w+\)$/;
 let fake;
 let api;
 // What the stand-in serves, by key kind or account token: 'ok', 'tool', 'daily' (a key out of
@@ -203,11 +214,12 @@ test('a Google account goes through Code Assist; at its limit the gateway moves 
   assert.equal(sent.bearer, 'ya29.ok');
   assert.equal(sent.body.project, 'proj-1');
   assert.deepEqual(sent.body.request.contents, [{ role: 'user', parts: [{ text: 'hi' }] }]);
-  assert.match(sent.headers['user-agent'], /^antigravity\/[\d.]+ \w+\/\w+$/);
+  assert.match(sent.headers['user-agent'], UA_RE);
   assert.equal(sent.body.userAgent, 'antigravity');
   assert.equal(sent.body.requestType, 'agent');
   assert.match(sent.body.requestId, /^agent\/[0-9a-f-]{36}\/\d+\/[0-9a-f-]{36}\/\d+$/);
-  assert.equal(sent.body.request.sessionId, '-3750763034362895579');
+  assert.equal(sent.body.request.sessionId, fnvSessionId(sent.body.requestId.split('/')[1]));
+  assert.deepEqual(sent.body.enabledCreditTypes, ['GOOGLE_ONE_AI']);
   assert.equal(JSON.parse(r.body).content[0].text, 'Hello from gemini-3.1-pro-preview');
   assert.equal(state.load().inUse.line, 'account:gem-ok-0');
 
@@ -264,10 +276,11 @@ test("a Google account carries Antigravity's conversation labels, model_enum and
   let sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
   assert.match(sent.body.requestId, /^agent\/[0-9a-f-]{36}\/\d+\/[0-9a-f-]{36}\/1$/);
   const rq = sent.body.request;
-  assert.equal(rq.sessionId, '-3750763034362895579');
   assert.equal(rq.generationConfig.thinkingConfig.thinkingLevel, 'HIGH');
   const L = rq.labels;
   assert.ok(L, 'labels present');
+  assert.equal(rq.sessionId, fnvSessionId(L.cascade_id));
+  assert.equal(L.trajectory_source, 'CORTEX_TRAJECTORY_SOURCE_CLI');
   assert.equal(L.model_enum, 'MODEL_PLACEHOLDER_M417');
   assert.equal(L.cascade_id, L.root_cascade_id);
   assert.equal(L.cascade_id, sent.body.requestId.split('/')[1]);
@@ -285,6 +298,27 @@ test("a Google account carries Antigravity's conversation labels, model_enum and
   assert.equal(sent.body.request.labels.model_enum, 'MODEL_PLACEHOLDER_M403');
   assert.equal(sent.body.request.labels.used_claude, 'true');
   assert.equal(sent.body.request.labels.used_non_gemini_model, 'true');
+});
+
+test('a Google account sends tool parameters in Antigravity\'s classic form, with a fallback', async () => {
+  useLines(['google', 'claude']);
+  const r = await messages('gemini-3-pro-high', { tools: [
+    { name: 'Bash', description: 'run', input_schema: { type: 'object', properties: { command: { type: 'string' }, n: { type: ['integer', 'null'] } }, required: ['command'] } },
+    { name: 'Weird', description: 'w', input_schema: { type: 'object', properties: { x: { $ref: '#/$defs/y' } } } },
+  ] });
+  assert.equal(r.status, 200, r.body);
+  const sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
+  const decls = sent.body.request.tools[0].functionDeclarations;
+  // Classic Schema: uppercase types, nullable, and no parametersJsonSchema on the convertible tool.
+  assert.equal(decls[0].parametersJsonSchema, undefined);
+  assert.equal(decls[0].parameters.type, 'OBJECT');
+  assert.equal(decls[0].parameters.properties.command.type, 'STRING');
+  assert.equal(decls[0].parameters.properties.n.type, 'INTEGER');
+  assert.equal(decls[0].parameters.properties.n.nullable, true);
+  assert.deepEqual(decls[0].parameters.required, ['command']);
+  // A schema the classic form can't carry falls back to parametersJsonSchema, never dropped.
+  assert.equal(decls[1].parameters, undefined);
+  assert.ok(decls[1].parametersJsonSchema, 'the $ref tool falls back');
 });
 
 test('the model list offers Gemini models once a Gemini line is in the order', async () => {
@@ -501,10 +535,12 @@ test("a Google account is sent as the current Antigravity, read from its downloa
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   process.env.CLAUDE_NONSTOP_ANTIGRAVITY_PAGE = `http://127.0.0.1:${srv.address().port}/download/`;
   try {
+    // refreshVersion still tracks the IDE's own version for reference.
     assert.equal(await googleAuth.refreshVersion(), '9.12.0');
-    assert.match(googleAuth.userAgent(), /^antigravity\/9\.12\.0 /);
-    assert.equal(googleAuth.meta().ideVersion, '9.12.0');
     assert.equal(state.load().antigravityVersion, '9.12.0');
+    // The agent User-Agent is the captured agy form (not the IDE download version); metadata is bare.
+    assert.match(googleAuth.userAgent(), UA_RE);
+    assert.deepEqual(googleAuth.meta(), { ideType: 'ANTIGRAVITY' });
   } finally {
     delete process.env.CLAUDE_NONSTOP_ANTIGRAVITY_PAGE;
     srv.close();

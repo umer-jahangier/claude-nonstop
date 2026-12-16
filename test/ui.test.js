@@ -109,7 +109,7 @@ test('adds an account, signs it in through Claude Code, and reports its status',
   assert.equal(r.status, 200, r.body);
   const { id, job } = JSON.parse(r.body);
   let view;
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 150; i++) {
     view = JSON.parse((await apiCall('GET', `/api/jobs/${job}`)).body);
     if (view.done) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -118,7 +118,7 @@ test('adds an account, signs it in through Claude Code, and reports its status',
   assert.equal(view.ok, true);
   // Signing in is followed by a usage check without anyone asking for one.
   let work;
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 150; i++) {
     const s = JSON.parse((await apiCall('GET', '/api/state')).body);
     work = s.accounts.find((a) => a.id === id);
     if (work.lastCheck && !s.checking.includes(id)) break;

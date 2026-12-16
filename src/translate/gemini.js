@@ -39,6 +39,72 @@ function cleanSchema(schema) {
   return out;
 }
 
+// Antigravity sends tool parameters as a classic Gemini Schema (uppercase `type`, `OBJECT`/`STRING`/…),
+// not the newer `parametersJsonSchema`. toGeminiSchema converts a JSON Schema to that form. It throws
+// FALLBACK when it meets a construct the classic Schema can't carry ($ref/allOf/not and the like), and
+// the caller then sends that one tool as `parametersJsonSchema` instead — matching Antigravity where it
+// can, never dropping a tool. The field order mirrors the proto's own (type, format, description,
+// nullable, enum, items, properties, required, then constraints) so the bytes line up with Antigravity's.
+const FALLBACK = Symbol('schema-fallback');
+const TYPE_ENUM = { string: 'STRING', number: 'NUMBER', integer: 'INTEGER', boolean: 'BOOLEAN', array: 'ARRAY', object: 'OBJECT', null: 'TYPE_UNSPECIFIED' };
+// Formats the classic Schema keeps, by type; others are dropped (Gemini rejects unknown formats).
+const OK_FORMAT = { STRING: new Set(['date-time', 'enum']), NUMBER: new Set(['float', 'double']), INTEGER: new Set(['int32', 'int64']) };
+function toGeminiSchema(schema) {
+  if (!schema || typeof schema !== 'object') throw FALLBACK;
+  if ('$ref' in schema || 'allOf' in schema || 'not' in schema || 'patternProperties' in schema || 'dependencies' in schema || 'if' in schema) throw FALLBACK;
+
+  // type: a string, or an array like ["string","null"] (→ STRING + nullable). Infer when absent.
+  let rawType = schema.type;
+  let nullable = false;
+  if (Array.isArray(rawType)) {
+    const real = rawType.filter((t) => t !== 'null');
+    if (rawType.includes('null')) nullable = true;
+    if (real.length > 1) throw FALLBACK; // a true union needs anyOf, not a single type
+    rawType = real[0];
+  }
+  let type = rawType ? TYPE_ENUM[rawType] : undefined;
+  if (!type) {
+    if (schema.properties || schema.required) type = 'OBJECT';
+    else if (schema.items) type = 'ARRAY';
+    else if (Array.isArray(schema.enum)) type = 'STRING';
+  }
+
+  const out = {};
+  if (type && type !== 'TYPE_UNSPECIFIED') out.type = type;
+  if (typeof schema.format === 'string' && type && OK_FORMAT[type] && OK_FORMAT[type].has(schema.format)) out.format = schema.format;
+  if (typeof schema.description === 'string') out.description = schema.description;
+  if (nullable || schema.nullable === true) out.nullable = true;
+  const enumVals = Array.isArray(schema.enum) ? schema.enum : ('const' in schema ? [schema.const] : null);
+  if (enumVals) out.enum = enumVals.map((v) => String(v));
+  if (schema.items) out.items = toGeminiSchema(schema.items);
+  if (schema.properties && typeof schema.properties === 'object') {
+    out.properties = {};
+    for (const [k, v] of Object.entries(schema.properties)) out.properties[k] = toGeminiSchema(v);
+  }
+  if (Array.isArray(schema.required)) out.required = schema.required.slice();
+  // oneOf is approximated as anyOf (Gemini has no oneOf); anyOf recurses.
+  const union = schema.anyOf || schema.oneOf;
+  if (Array.isArray(union)) out.anyOf = union.map(toGeminiSchema);
+  // Scalar constraints the classic Schema carries.
+  for (const k of ['minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'minProperties', 'maxProperties', 'pattern']) {
+    if (k in schema && schema[k] != null) out[k] = schema[k];
+  }
+  if (!Object.keys(out).length) out.type = 'OBJECT';
+  return out;
+}
+
+// A tool's parameters for the agent (Antigravity) path: classic `parameters`, or `parametersJsonSchema`
+// as a fallback for the few schemas the classic form can't hold.
+function toolParameters(params) {
+  const schema = cleanSchema(params || { type: 'object', properties: {} });
+  try {
+    return { parameters: toGeminiSchema(schema) };
+  } catch (e) {
+    if (e === FALLBACK) return { parametersJsonSchema: schema };
+    throw e;
+  }
+}
+
 const resultText = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((p) => (p.type === 'text' ? p.text : p.type === 'image' ? '[image]' : '')).join('\n') : JSON.stringify(content ?? ''));
 
 // Gemini names: letters, digits, _ . : - and up to 64 of them, starting with a letter or _.
@@ -81,7 +147,12 @@ function writeRequest(req, { model = req.model, agent = false } = {}) {
   const out = { contents };
   if (req.system) out.systemInstruction = { role: 'user', parts: [{ text: String(req.system) }] };
   if (req.tools && req.tools.length) {
-    out.tools = [{ functionDeclarations: req.tools.map((t) => ({ name: toolName(t.name), description: t.description || '', parametersJsonSchema: cleanSchema(t.parameters || { type: 'object', properties: {} }) })) }];
+    out.tools = [{ functionDeclarations: req.tools.map((t) => ({
+      name: toolName(t.name),
+      description: t.description || '',
+      // Agent path matches Antigravity's classic `parameters`; the plain API key keeps `parametersJsonSchema`.
+      ...(agent ? toolParameters(t.parameters) : { parametersJsonSchema: cleanSchema(t.parameters || { type: 'object', properties: {} }) }),
+    })) }];
     const c = req.toolChoice;
     if (c === 'none') out.toolConfig = { functionCallingConfig: { mode: 'NONE' } };
     else if (c === 'required') out.toolConfig = { functionCallingConfig: { mode: 'ANY' } };
@@ -208,4 +279,4 @@ function readAnswer(json) {
   return c.result().answer;
 }
 
-module.exports = { writeRequest, readAnswer, streamReader, cleanSchema, SKIP_SIGNATURE };
+module.exports = { writeRequest, readAnswer, streamReader, cleanSchema, toGeminiSchema, toolParameters, SKIP_SIGNATURE };

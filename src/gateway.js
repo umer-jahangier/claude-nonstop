@@ -33,7 +33,11 @@ const usage = require('./usage');
 const openaiAuth = require('./openai-auth');
 const chatgptModels = require('./chatgpt-models');
 const googleAuth = require('./google-auth');
+const bridge = require('./bridge');
 const { log } = require('./files');
+
+// Logged once, the first time a Google-account request goes out through the Antigravity bridge.
+let bridgeAnnounced = false;
 
 // What a Claude subscription sign-in needs to be accepted: Claude Code's identity and betas.
 const CLI_USER_AGENT = 'claude-cli/2.1.310 (external, cli)';
@@ -227,12 +231,16 @@ function chatgptHeaders(creds, length) {
 }
 
 // Headers for a request to Gemini: an API key, or a Google sign-in going to Code Assist as
-// Antigravity does.
+// Antigravity does. Antigravity (the account path) sends no Accept header — ?alt=sse already asks
+// for the stream — so it's left off there; the API-key path keeps it. (Antigravity also gzips the
+// body and accepts gzip; claude-nonstop sends it uncompressed with identity, which it can read as
+// a plain stream.)
 function geminiHeaders({ key, token }, length) {
   return {
-    ...(key ? { 'x-goog-api-key': key } : { authorization: `Bearer ${token}`, 'user-agent': googleAuth.userAgent() }),
+    ...(key
+      ? { 'x-goog-api-key': key, accept: 'text/event-stream' }
+      : { authorization: `Bearer ${token}`, 'user-agent': googleAuth.userAgent() }),
     'content-type': 'application/json',
-    accept: 'text/event-stream',
     'accept-encoding': 'identity',
     'content-length': String(length),
   };
@@ -934,7 +942,20 @@ async function handle(req, res, ctx) {
     let upstream;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
-      const r = await forward(url, 'POST', outBody, headers);
+      // A retry (model fallback, thinking-level step-down, capacity wait) abandons the previous
+      // upstream; close it so a bridge helper process is never left running.
+      if (attempt > 0 && upstream) { try { upstream.destroy(); } catch { /* already gone */ } }
+      // A Google account goes to Code Assist through the Antigravity transport bridge when it's
+      // available, so the TLS and HTTP/2 fingerprints on the wire are the real client's (agy's),
+      // not Node's. Everything else (and the bridge when it can't run) uses the Node transport.
+      const viaBridge = gemini && geminiAuth && geminiAuth.token && /^https:/i.test(url) && bridge.ready();
+      if (viaBridge && !bridgeAnnounced) {
+        bridgeAnnounced = true;
+        log('gateway: Google-account requests go out through the Antigravity bridge (agy-identical TLS/HTTP-2)');
+      }
+      const r = viaBridge
+        ? await bridge.forward(url, 'POST', outBody, headers, { gzipRequest: false })
+        : await forward(url, 'POST', outBody, headers);
       if (r.error) {
         // This service can't be reached right now; another line may be on another one.
         log(`gateway: ${label}: couldn't reach ${new URL(url).origin} (${r.error.message}); trying the next line`);

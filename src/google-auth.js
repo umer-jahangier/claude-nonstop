@@ -57,10 +57,9 @@ const codeAssistDaily = () => process.env.CLAUDE_NONSTOP_CODE_ASSIST || 'https:/
 const codeAssistChat = (creds) => (creds && creds.gcpTos ? codeAssist() : codeAssistDaily());
 const RENEW_BEFORE_MS = 5 * 60000;
 const MODELS_FRESH_MS = 60 * 60000;
-// Antigravity names itself to Code Assist as antigravity/<version> <os>/<arch>, with Go's
-// names for both, and sends this metadata when it sets an account up. Google answers an
-// old version with "This version of Antigravity is no longer supported", so the current
-// one is read from Antigravity's download page now and then (refreshVersion) and kept.
+// The Antigravity IDE's own version, read from its download page now and then (refreshVersion)
+// and kept. The agent's User-Agent uses the agy build's own version and changelist instead (see
+// userAgent below); this IDE version is tracked for reference only.
 const ANTIGRAVITY_VERSION = '2.10.0';
 const downloadPage = () => process.env.CLAUDE_NONSTOP_ANTIGRAVITY_PAGE || 'https://antigravity.google/download/';
 let knownVersion = null;
@@ -94,8 +93,62 @@ async function refreshVersion() {
 }
 const goOs = () => (process.platform === 'win32' ? 'windows' : process.platform);
 const goArch = () => ({ x64: 'amd64', ia32: '386' }[process.arch] || process.arch);
-const userAgent = () => `antigravity/${version()} ${goOs()}/${goArch()}`;
-const meta = () => ({ ideName: 'antigravity', ideType: 'ANTIGRAVITY', ideVersion: version() });
+// Antigravity's agent (agy) User-Agent, captured from a real request:
+//   antigravity/<channel>/<version> (aidev_client; os_type=<goos>; arch=<goarch>; cl=<build>; auth_method=<consumer|…>)
+// The version and the build changelist (cl) move together with each agy release (agy
+// auto-updates often), and cl is per-version, not per-platform. A stale pair is a mismatch,
+// so the two are always taken together, never mixed: when agy is installed locally its own
+// version/cl are read (agyPair below) and they win; otherwise the captured pair baked here is
+// used; CLAUDE_NONSTOP_ANTIGRAVITY_VERSION and _CL override both at once. os_type/arch are Go's
+// GOOS/GOARCH for the running platform. Baked pair captured 2026-12-16.
+const BAKED_VERSION = '1.5.32';
+const BAKED_CL = '1045645575';
+
+// Reads the version/cl of the agy actually installed on this machine, so the User-Agent tracks
+// the real client as it auto-updates instead of drifting from a baked guess. Version comes from
+// agy's own version.json; cl is baked into the binary (the app's own build changelist, referenced
+// in many places, so it is by far the most frequent 10-digit "10…" token). The binary is large,
+// so it is scanned at most once per version and only when the installed version isn't the baked
+// one. Returns a *consistent* pair or null — never a new version with a stale cl.
+let agyPairCache; // undefined = not tried; null = none; { version, cl }
+function readAgyPair() {
+  if (agyPairCache !== undefined) return agyPairCache;
+  agyPairCache = null;
+  try {
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const dir = path.join(os.homedir(), '.gemini', 'bin');
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'agy.version.json'), 'utf8'));
+    const version = meta && typeof meta.version === 'string' ? meta.version : null;
+    if (!version) return agyPairCache;
+    if (version === BAKED_VERSION) { agyPairCache = { version, cl: BAKED_CL }; return agyPairCache; }
+    // A newer agy than the baked pair: find its cl in the binary. Only then pay for the scan.
+    const buf = fs.readFileSync(path.join(dir, 'agy'));
+    const counts = new Map();
+    const re = /10\d{8}/g; // 10-digit token starting "10", e.g. 1045645575
+    let m;
+    const text = buf.toString('latin1');
+    while ((m = re.exec(text))) counts.set(m[0], (counts.get(m[0]) || 0) + 1);
+    let best = null, bestN = 0, runnerN = 0;
+    for (const [val, n] of counts) { if (n > bestN) { runnerN = bestN; best = val; bestN = n; } else if (n > runnerN) runnerN = n; }
+    if (best && bestN >= 4 && bestN >= runnerN * 2) agyPairCache = { version, cl: best };
+  } catch { /* no local agy, or unreadable: fall back to the baked pair */ }
+  return agyPairCache;
+}
+function agyPair() {
+  if (process.env.CLAUDE_NONSTOP_ANTIGRAVITY_VERSION || process.env.CLAUDE_NONSTOP_ANTIGRAVITY_CL) {
+    return { version: process.env.CLAUDE_NONSTOP_ANTIGRAVITY_VERSION || BAKED_VERSION, cl: process.env.CLAUDE_NONSTOP_ANTIGRAVITY_CL || BAKED_CL };
+  }
+  return readAgyPair() || { version: BAKED_VERSION, cl: BAKED_CL };
+}
+const AGY_VERSION = () => agyPair().version;
+const AGY_CL = () => agyPair().cl;
+const AGY_CHANNEL = () => process.env.CLAUDE_NONSTOP_ANTIGRAVITY_CHANNEL || 'cli';
+const AGY_AUTH = () => process.env.CLAUDE_NONSTOP_ANTIGRAVITY_AUTH || 'consumer';
+const userAgent = () => `antigravity/${AGY_CHANNEL()}/${AGY_VERSION()} (aidev_client; os_type=${goOs()}; arch=${goArch()}; cl=${AGY_CL()}; auth_method=${AGY_AUTH()})`;
+// loadCodeAssist / onboardUser send only this — no ideName or ideVersion.
+const meta = () => ({ ideType: 'ANTIGRAVITY' });
 const CLIENT = 'antigravity';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
@@ -327,10 +380,22 @@ async function quota(creds) {
 // (as before) is what marked a request as not Antigravity's. The exact shape is reverse-engineered,
 // so CLAUDE_NONSTOP_ANTIGRAVITY_ENVELOPE=0 falls back to the plain envelope.
 
-// Every Antigravity request carries the same fixed sessionId: FNV-1a's 64-bit offset basis as a
-// signed decimal. The per-conversation identity is in the labels, not here.
-const AGENT_SESSION_ID = '-3750763034362895579';
 const fullEnvelope = () => process.env.CLAUDE_NONSTOP_ANTIGRAVITY_ENVELOPE !== '0';
+
+// A request's sessionId is FNV-1a (64-bit) of the conversation's cascade_id, as a signed decimal —
+// confirmed against captured requests (the offset basis alone, -3750763034362895579, is FNV-1a of
+// the empty string). Same cascade_id, same sessionId.
+const FNV_OFFSET = 0xcbf29ce484222325n;
+const FNV_PRIME = 0x100000001b3n;
+const MASK64 = (1n << 64n) - 1n;
+function sessionIdFor(cascadeId) {
+  let h = FNV_OFFSET;
+  for (const byte of Buffer.from(String(cascadeId), 'utf8')) {
+    h = (h ^ BigInt(byte)) & MASK64;
+    h = (h * FNV_PRIME) & MASK64;
+  }
+  return (h >= 1n << 63n ? h - (1n << 64n) : h).toString();
+}
 
 // A UUID derived from a string the way Antigravity derives execution ids: SHA-256's first 16 bytes
 // with the version and variant bits set. Used to turn a client's session key into a stable
@@ -382,6 +447,8 @@ function agentLabels(ids, counts, modelEnum, family) {
     request_id: `${ids.trajectoryId}-${N}`,
     root_cascade_id: ids.cascadeId,
     trajectory_id: ids.trajectoryId,
+    // The source Antigravity tags the trajectory with; the agy CLI sends CORTEX_TRAJECTORY_SOURCE_CLI.
+    trajectory_source: process.env.CLAUDE_NONSTOP_ANTIGRAVITY_TRAJECTORY_SOURCE || 'CORTEX_TRAJECTORY_SOURCE_CLI',
     used_claude: family === 'claude' ? 'true' : 'false',
     used_claude_conservative: family === 'claude' ? 'true' : 'false',
     used_non_gemini_model: family === 'gemini' ? 'false' : 'true',
@@ -396,7 +463,7 @@ function agentLabels(ids, counts, modelEnum, family) {
 // without it, or with the fallback env set, the plain envelope goes out.
 function wrap(model, project, req, identity) {
   if (!identity || !fullEnvelope()) {
-    return { model, project, requestId: `agent-${crypto.randomUUID()}`, userAgent: CLIENT, requestType: 'agent', request: { ...req, sessionId: AGENT_SESSION_ID } };
+    return { model, project, requestId: `agent-${crypto.randomUUID()}`, userAgent: CLIENT, requestType: 'agent', request: { ...req, sessionId: sessionIdFor(crypto.randomUUID()) } };
   }
   const { ids, counts, modelEnum, family } = identity;
   const request = {};
@@ -408,8 +475,11 @@ function wrap(model, project, req, identity) {
   const labels = agentLabels(ids, counts, modelEnum, family);
   if (labels) request.labels = labels;
   if (req.generationConfig) request.generationConfig = req.generationConfig;
-  request.sessionId = AGENT_SESSION_ID;
-  return { project, requestId: `agent/${ids.cascadeId}/${Date.now()}/${ids.trajectoryId}/${counts.S}`, request, model, userAgent: CLIENT, requestType: 'agent' };
+  request.sessionId = sessionIdFor(ids.cascadeId);
+  const envelope = { project, requestId: `agent/${ids.cascadeId}/${Date.now()}/${ids.trajectoryId}/${counts.S}`, request, model, userAgent: CLIENT, requestType: 'agent' };
+  // Consumer accounts send this after requestType; disable with the env for an account without it.
+  if (process.env.CLAUDE_NONSTOP_ANTIGRAVITY_CREDITS !== '0') envelope.enabledCreditTypes = ['GOOGLE_ONE_AI'];
+  return envelope;
 }
 
 // The system instruction Antigravity opens with: its identity, behavioural guidelines and
