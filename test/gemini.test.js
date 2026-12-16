@@ -35,13 +35,13 @@ function startFakeGemini() {
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(v));
       };
-      if (req.url === '/v1internal:fetchAvailableModels') return json(200, kind === 'claude' ? { models: { 'gemini-3-pro-high': { displayName: 'Gemini 3 Pro (High)', quotaInfo: { remainingFraction: 0.75 } }, 'claude-sonnet-4-6': { displayName: 'Claude Sonnet 4.6', quotaInfo: { remainingFraction: 1 } }, 'claude-opus-5-5-disabled': { displayName: 'Claude Opus 5.5', disabled: true, tagTitle: 'Paid plan' }, 'gemini-x-pic': { displayName: 'Pic' }, chat_20706: {}, 'gemini-2.5-flash-image': {} }, imageGenerationModelIds: ['gemini-x-pic'] } : { models: {} });
+      if (req.url === '/v1internal:fetchAvailableModels') return json(200, kind === 'claude' ? { models: { 'gemini-3-pro-high': { model: 'MODEL_PLACEHOLDER_M417', displayName: 'Gemini 3 Pro (High)', quotaInfo: { remainingFraction: 0.75 } }, 'claude-sonnet-4-6': { model: 'MODEL_PLACEHOLDER_M403', displayName: 'Claude Sonnet 4.6', quotaInfo: { remainingFraction: 1 } }, 'claude-opus-5-5-disabled': { displayName: 'Claude Opus 5.5', disabled: true, tagTitle: 'Paid plan' }, 'gemini-x-pic': { displayName: 'Pic' }, chat_20706: {}, 'gemini-2.5-flash-image': {} }, imageGenerationModelIds: ['gemini-x-pic'] } : { models: {} });
       if (req.method === 'GET') return json(kind === 'ok' ? 200 : 400, kind === 'ok' ? { models: [{ name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }] } : { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'daily') return json(429, { error: { code: 429, message: 'Quota exceeded for metric generate_content_free_tier_requests, limit: 50 per day', status: 'RESOURCE_EXHAUSTED' } });
       if (kind === 'limit') return json(429, { error: { code: 429, message: 'You have exhausted your capacity on this model. Your quota will reset after 3h.', status: 'RESOURCE_EXHAUSTED' } });
       const level = (((codeAssist ? body.request : body) || {}).generationConfig || {}).thinkingConfig?.thinkingLevel;
       if (kind === 'busy' && ctl.busy > 0 && ctl.busy--) return json(429, { error: { code: 429, message: 'Resource has been exhausted (e.g. check quota).', status: 'RESOURCE_EXHAUSTED' } });
-      if (kind === 'noxhigh' && level === 'xhigh') return json(400, { error: { code: 400, message: 'Thinking level XHIGH is not supported for this model. Please retry with other thinking level.', status: 'INVALID_ARGUMENT' } });
+      if (kind === 'noxhigh' && (level === 'xhigh' || level === 100)) return json(400, { error: { code: 400, message: 'Thinking level XHIGH is not supported for this model. Please retry with other thinking level.', status: 'INVALID_ARGUMENT' } });
       if (kind === 'nopreview' && /preview/.test(model)) return json(404, { error: { code: 404, message: `models/${model} is not found for API version v1beta`, status: 'NOT_FOUND' } });
       const wrap = (r) => (codeAssist ? { response: r, traceId: 'trace-1' } : r);
       const chunk1 = { candidates: [{ content: { role: 'model', parts: [{ text: 'Hello ' }] } }], modelVersion: model, responseId: 'resp-1' };
@@ -206,7 +206,8 @@ test('a Google account goes through Code Assist; at its limit the gateway moves 
   assert.match(sent.headers['user-agent'], /^antigravity\/[\d.]+ \w+\/\w+$/);
   assert.equal(sent.body.userAgent, 'antigravity');
   assert.equal(sent.body.requestType, 'agent');
-  assert.match(sent.body.requestId, /^agent-/);
+  assert.match(sent.body.requestId, /^agent\/[0-9a-f-]{36}\/\d+\/[0-9a-f-]{36}\/\d+$/);
+  assert.equal(sent.body.request.sessionId, '-3750763034362895579');
   assert.equal(JSON.parse(r.body).content[0].text, 'Hello from gemini-3.1-pro-preview');
   assert.equal(state.load().inUse.line, 'account:gem-ok-0');
 
@@ -251,6 +252,39 @@ test('a Gemini API key is plain API: the client system prompt is sent as is, not
   const si = sent.body.systemInstruction.parts.map((p) => p.text).join('\n');
   assert.match(si, /You are Claude Code/);
   assert.doesNotMatch(si, /You are Antigravity/);
+  // A key keeps the lower-case thinking level the public API takes, and sends no agent envelope.
+  assert.equal(sent.body.request, undefined);
+});
+
+test("a Google account carries Antigravity's conversation labels, model_enum and fixed sessionId", async () => {
+  useLines(['google', 'claude']);
+  // A Gemini model offered by the account: labels say it isn't Claude; the thinking level is UPPER.
+  let r = await messages('gemini-3-pro-high', { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } });
+  assert.equal(r.status, 200, r.body);
+  let sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
+  assert.match(sent.body.requestId, /^agent\/[0-9a-f-]{36}\/\d+\/[0-9a-f-]{36}\/1$/);
+  const rq = sent.body.request;
+  assert.equal(rq.sessionId, '-3750763034362895579');
+  assert.equal(rq.generationConfig.thinkingConfig.thinkingLevel, 'HIGH');
+  const L = rq.labels;
+  assert.ok(L, 'labels present');
+  assert.equal(L.model_enum, 'MODEL_PLACEHOLDER_M417');
+  assert.equal(L.cascade_id, L.root_cascade_id);
+  assert.equal(L.cascade_id, sent.body.requestId.split('/')[1]);
+  assert.equal(L.request_id, `${L.trajectory_id}-0`);
+  assert.equal(L.last_step_index, '0');
+  assert.equal(L.used_claude, 'false');
+  assert.equal(L.used_non_gemini_model, 'false');
+  assert.deepEqual(Object.keys(L), [...Object.keys(L)].sort(), 'label keys are sorted like a Go map');
+
+  // A Claude model through the same account: labels flip, model_enum follows the catalog.
+  fake.requests.length = 0;
+  r = await messages('claude-sonnet-4-6');
+  assert.equal(r.status, 200, r.body);
+  sent = fake.requests.find((x) => /streamGenerateContent/.test(x.url));
+  assert.equal(sent.body.request.labels.model_enum, 'MODEL_PLACEHOLDER_M403');
+  assert.equal(sent.body.request.labels.used_claude, 'true');
+  assert.equal(sent.body.request.labels.used_non_gemini_model, 'true');
 });
 
 test('the model list offers Gemini models once a Gemini line is in the order', async () => {

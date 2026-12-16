@@ -242,6 +242,9 @@ async function availableModels(creds) {
     out.push({
       id,
       name: nameOf(id, m),
+      // The catalog entry's model enum (e.g. MODEL_PLACEHOLDER_M418). Antigravity puts it in a
+      // request's labels.model_enum (gateway.js), so it's kept with each model here.
+      modelEnum: (m && m.model) || null,
       pct: typeof q.remainingFraction === 'number' ? Math.round((1 - q.remainingFraction) * 100) : null,
       resetsAt: q.resetTime ? Date.parse(q.resetTime) : null,
     });
@@ -314,8 +317,100 @@ async function quota(creds) {
   return out;
 }
 
-// A generateContent request as Antigravity sends it to Code Assist.
-const wrap = (model, project, req) => ({ model, project, requestId: `agent-${crypto.randomUUID()}`, userAgent: 'antigravity', requestType: 'agent', request: req });
+// ---------------------------------------------------------------- the agent envelope
+//
+// A generateContent request as Antigravity sends it to Code Assist. Antigravity wraps the Gemini
+// request as { project, requestId, request, model, userAgent, requestType } (that field order),
+// and the inner request carries, in this order, contents, systemInstruction, tools, safetySettings,
+// labels, generationConfig and a sessionId. The requestId, the labels and the sessionId identify the
+// conversation to Google the way Antigravity's do; sending the plain Gemini request without them
+// (as before) is what marked a request as not Antigravity's. The exact shape is reverse-engineered,
+// so CLAUDE_NONSTOP_ANTIGRAVITY_ENVELOPE=0 falls back to the plain envelope.
+
+// Every Antigravity request carries the same fixed sessionId: FNV-1a's 64-bit offset basis as a
+// signed decimal. The per-conversation identity is in the labels, not here.
+const AGENT_SESSION_ID = '-3750763034362895579';
+const fullEnvelope = () => process.env.CLAUDE_NONSTOP_ANTIGRAVITY_ENVELOPE !== '0';
+
+// A UUID derived from a string the way Antigravity derives execution ids: SHA-256's first 16 bytes
+// with the version and variant bits set. Used to turn a client's session key into a stable
+// cascade/trajectory id across the turns of one conversation (Antigravity keeps random UUIDs in a
+// conversation record; deriving them keeps them stable here without storing anything).
+function uuidOf(s) {
+  const b = Buffer.from(crypto.createHash('sha256').update(String(s)).digest().subarray(0, 16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = b.toString('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+const convoIds = (key) => ({ cascadeId: uuidOf(`cascade:${key}`), trajectoryId: uuidOf(`trajectory:${key}`) });
+const familyOf = (model) => (/^claude/i.test(String(model)) ? 'claude' : /^gpt/i.test(String(model)) ? 'gpt' : 'gemini');
+
+// The three counts Antigravity reads from the conversation: N finished model turns (assistant
+// messages), S steps (each user request, each assistant message and each tool result is one step),
+// E the index of the current user request (0 for the first). Taken from the shared-IR messages.
+function agentCounts(messages) {
+  let N = 0;
+  let S = 0;
+  let requests = 0;
+  for (const m of messages || []) {
+    if (m.role === 'assistant') {
+      N++;
+      S++;
+      continue;
+    }
+    const parts = m.content || [];
+    const results = parts.filter((p) => p && p.type === 'tool_result').length;
+    if (results) S += results;
+    else if (parts.length) {
+      S++;
+      requests++;
+    }
+  }
+  return { N, S, E: Math.max(0, requests - 1) };
+}
+
+// Antigravity's request labels, keys sorted the way Go encodes a map. model_enum is the catalog
+// entry's enum; without it the labels are left off rather than sent incomplete.
+function agentLabels(ids, counts, modelEnum, family) {
+  if (!modelEnum) return null;
+  const { N, S, E } = counts;
+  const labels = {
+    cascade_id: ids.cascadeId,
+    last_step_index: String(S - 1),
+    model_enum: modelEnum,
+    request_id: `${ids.trajectoryId}-${N}`,
+    root_cascade_id: ids.cascadeId,
+    trajectory_id: ids.trajectoryId,
+    used_claude: family === 'claude' ? 'true' : 'false',
+    used_claude_conservative: family === 'claude' ? 'true' : 'false',
+    used_non_gemini_model: family === 'gemini' ? 'false' : 'true',
+  };
+  if (E > 0) labels.last_execution_id = uuidOf(`execution:${ids.cascadeId}:${E - 1}`);
+  const sorted = {};
+  for (const k of Object.keys(labels).sort()) sorted[k] = labels[k];
+  return sorted;
+}
+
+// The envelope. `identity` (the account path) builds Antigravity's requestId, labels and sessionId;
+// without it, or with the fallback env set, the plain envelope goes out.
+function wrap(model, project, req, identity) {
+  if (!identity || !fullEnvelope()) {
+    return { model, project, requestId: `agent-${crypto.randomUUID()}`, userAgent: CLIENT, requestType: 'agent', request: { ...req, sessionId: AGENT_SESSION_ID } };
+  }
+  const { ids, counts, modelEnum, family } = identity;
+  const request = {};
+  if (req.contents) request.contents = req.contents;
+  if (req.systemInstruction) request.systemInstruction = req.systemInstruction;
+  if (req.tools) request.tools = req.tools;
+  if (req.toolConfig) request.toolConfig = req.toolConfig;
+  if (req.safetySettings) request.safetySettings = req.safetySettings;
+  const labels = agentLabels(ids, counts, modelEnum, family);
+  if (labels) request.labels = labels;
+  if (req.generationConfig) request.generationConfig = req.generationConfig;
+  request.sessionId = AGENT_SESSION_ID;
+  return { project, requestId: `agent/${ids.cascadeId}/${Date.now()}/${ids.trajectoryId}/${counts.S}`, request, model, userAgent: CLIENT, requestType: 'agent' };
+}
 
 // The system instruction Antigravity opens with: its identity, behavioural guidelines and
 // communication style, verbatim. Antigravity's own tool, subagent, MCP, skill and slash-command
@@ -412,4 +507,4 @@ async function startLogin(accountId, { timeoutMs = 15 * 60000 } = {}) {
 
 const describe = (creds) => (!creds ? 'not signed in' : `${creds.email || 'signed in'}${creds.tier ? ` (${creds.tier})` : ''}`);
 
-module.exports = { findClient, stored, store, forget, refresh, current, setUp, quota, models, knownModels, pick, wrap, agentSystem, startLogin, describe, userAgent, codeAssist, codeAssistChat, meta, refreshVersion };
+module.exports = { findClient, stored, store, forget, refresh, current, setUp, quota, models, knownModels, pick, wrap, agentSystem, convoIds, agentCounts, familyOf, startLogin, describe, userAgent, codeAssist, codeAssistChat, meta, refreshVersion };

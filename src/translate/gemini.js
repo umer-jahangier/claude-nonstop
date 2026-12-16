@@ -26,6 +26,9 @@ const remember = (id, signature) => {
 // JSON Schema keywords Gemini's function declarations refuse.
 // A request's effort as a Gemini 3+ thinking level (Gemini 4 refuses MINIMAL).
 const THINKING_LEVEL = { none: 'low', minimal: 'low', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'xhigh' };
+// Antigravity's wire form of that level for Code Assist (the `agent` path): LOW/MEDIUM/HIGH, and the
+// number 100 for Extra high. A plain Gemini API key keeps the lower-case level the public API takes.
+const THINKING_WIRE = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH', xhigh: 100 };
 
 const DROP_SCHEMA = new Set(['$schema', '$id', '$comment', 'examples']);
 function cleanSchema(schema) {
@@ -44,7 +47,7 @@ const toolName = (name) => {
   return (/^[A-Za-z_]/.test(n) ? n : `_${n}`).slice(0, 64);
 };
 
-function writeRequest(req, { model = req.model } = {}) {
+function writeRequest(req, { model = req.model, agent = false } = {}) {
   const names = new Map(); // tool call id -> name, for the function responses that follow
   const contents = [];
   for (const m of req.messages || []) {
@@ -84,25 +87,32 @@ function writeRequest(req, { model = req.model } = {}) {
     else if (c === 'required') out.toolConfig = { functionCallingConfig: { mode: 'ANY' } };
     else if (c && typeof c === 'object' && c.name) out.toolConfig = { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: [toolName(c.name)] } };
   }
-  const gen = {};
-  if (req.maxTokens) gen.maxOutputTokens = req.maxTokens;
-  if (typeof req.temperature === 'number') gen.temperature = req.temperature;
-  if (typeof req.topP === 'number') gen.topP = req.topP;
-  if (req.stop && req.stop.length) gen.stopSequences = req.stop.slice(0, 5);
   const effort = req.reasoning && req.reasoning.effort;
+  let maxOutputTokens = req.maxTokens || 0;
+  let thinkingConfig = null;
   if (/gemini-2\.5/.test(String(model))) {
-    gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingBudget: { minimal: 512, low: 2048, medium: 8192, high: 24576, xhigh: 32768, max: 32768 }[effort] || 8192 } : {}) };
+    thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingBudget: { minimal: 512, low: 2048, medium: 8192, high: 24576, xhigh: 32768, max: 32768 }[effort] || 8192 } : {}) };
   } else if (/gemini-[3-9]/.test(String(model))) {
-    // Antigravity's levels: low, medium, high and xhigh ("Extra high", which only some models
-    // take; the gateway asks again at high when it's refused).
-    gen.thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingLevel: THINKING_LEVEL[effort] || 'high' } : {}) };
+    // Antigravity's levels: low, medium, high and xhigh ("Extra high", which only some models take;
+    // the gateway asks again at high when it's refused). On the agent path they go out in
+    // Antigravity's wire form (LOW/MEDIUM/HIGH, 100 for Extra high).
+    const level = THINKING_LEVEL[effort] || 'high';
+    thinkingConfig = { includeThoughts: true, ...(effort ? { thinkingLevel: agent ? THINKING_WIRE[level] ?? 'HIGH' : level } : {}) };
   } else if (/^claude.*thinking/.test(String(model))) {
     // A Claude thinking model through Code Assist (a Google account) takes a budget, and
     // room for an answer after it.
     const budget = { minimal: 1024, low: 4096, medium: 8192, high: 16384, xhigh: 32000, max: 32000 }[effort] || 8192;
-    gen.thinkingConfig = { includeThoughts: true, thinkingBudget: budget };
-    if (!gen.maxOutputTokens || gen.maxOutputTokens <= budget) gen.maxOutputTokens = budget + 8192;
+    thinkingConfig = { includeThoughts: true, thinkingBudget: budget };
+    if (!maxOutputTokens || maxOutputTokens <= budget) maxOutputTokens = budget + 8192;
   }
+  // Antigravity's generationConfig order: maxOutputTokens, thinkingConfig, then the sampling fields.
+  // It sends no stopSequences, so the agent path leaves them off.
+  const gen = {};
+  if (maxOutputTokens) gen.maxOutputTokens = maxOutputTokens;
+  if (thinkingConfig) gen.thinkingConfig = thinkingConfig;
+  if (typeof req.temperature === 'number') gen.temperature = req.temperature;
+  if (typeof req.topP === 'number') gen.topP = req.topP;
+  if (!agent && req.stop && req.stop.length) gen.stopSequences = req.stop.slice(0, 5);
   if (Object.keys(gen).length) out.generationConfig = gen;
   return out;
 }

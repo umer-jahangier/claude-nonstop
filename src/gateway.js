@@ -849,11 +849,16 @@ async function handle(req, res, ctx) {
     const geminiBody = (m) => {
       const e = geminiLevel(m);
       let parsed = e && e !== (lineReq.parsed.reasoning || {}).effort ? { ...lineReq.parsed, reasoning: { ...lineReq.parsed.reasoning, effort: e } } : lineReq.parsed;
-      // A Google account goes to Code Assist as Antigravity: Antigravity's own system instruction,
-      // the client's instructions moved into the first user turn. A Gemini API key is plain API.
-      if (geminiAuth.token) parsed = asAntigravity(parsed);
-      const req = translate.writeRequest('gemini', parsed, { model: m });
-      return Buffer.from(JSON.stringify(geminiAuth.token ? googleAuth.wrap(m, geminiAuth.project, { ...req, sessionId: geminiAuth.session }) : req));
+      // A Gemini API key is plain API: the request goes out as the client sent it, in Gemini's wire
+      // format. A Google account goes to Code Assist as Antigravity: Antigravity's own system
+      // instruction with the client's instructions moved into the first user turn (asAntigravity),
+      // the thinking level in Antigravity's form (agent), and Antigravity's full envelope — the
+      // requestId, labels and sessionId that identify the conversation to Google (googleAuth.wrap).
+      if (!geminiAuth.token) return Buffer.from(JSON.stringify(translate.writeRequest('gemini', parsed, { model: m })));
+      const req = translate.writeRequest('gemini', asAntigravity(parsed), { model: m, agent: true });
+      const modelEnum = (googleAuth.knownModels(geminiAuth.accountId) || []).find((x) => x.id === m)?.modelEnum || null;
+      const identity = { ids: geminiAuth.convo, counts: googleAuth.agentCounts(parsed.messages), modelEnum, family: googleAuth.familyOf(m) };
+      return Buffer.from(JSON.stringify(googleAuth.wrap(m, geminiAuth.project, req, identity)));
     };
     const geminiUrl = (m) => (geminiAuth.token ? `${googleAuth.codeAssistChat(geminiAuth.creds)}:streamGenerateContent?alt=sse` : `${providers.gemini.upstream(cfg)}/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`);
     // Whatever format it came in, a request to the Codex backend is shaped the same way.
@@ -875,7 +880,10 @@ async function handle(req, res, ctx) {
         continue;
       }
       creds = r.creds;
-      geminiAuth = { token: creds.accessToken, creds, project: creds.projectId, session: crypto.createHash('sha256').update(`${item.id}:${String(req.headers['x-claude-code-session-id'] || req.headers.session_id || '')}`).digest('hex').slice(0, 32) };
+      // The conversation's cascade and trajectory ids, derived from the client's session so they
+      // stay the same across the turns of one conversation (Antigravity keeps them per conversation).
+      const sessionKey = `${item.id}:${String(req.headers['x-claude-code-session-id'] || req.headers.session_id || '')}`;
+      geminiAuth = { token: creds.accessToken, creds, project: creds.projectId, accountId: item.id, convo: googleAuth.convoIds(sessionKey) };
       // The account serves whatever its model list offers (Claude and GPT-OSS models too): the
       // model asked for when it's there, else the one picked in Settings.
       geminiModel = await googleAuth.pick(item.id, creds, { asked: (cfg.modelAliases || {})[requested] || requested, mapped: model, preferred: cfg.models && cfg.models.gemini });
