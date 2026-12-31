@@ -61,6 +61,13 @@ function windowsShim() {
   return `@echo off\r\n"${process.execPath}" "${paths.APP_SCRIPT}" run %*\r\n`;
 }
 
+// The folder the installer put the `claude-nonstop` command in, when it's there: terminals need
+// it on their PATH.
+function commandDir() {
+  const dir = process.env.CLAUDE_NONSTOP_BIN_DIR || path.join(os.homedir(), '.local', 'bin');
+  return fs.existsSync(path.join(dir, 'claude-nonstop')) ? dir : null;
+}
+
 function install({ binDir } = {}) {
   if (process.platform === 'win32') {
     fs.mkdirSync(SHIMS, { recursive: true });
@@ -116,4 +123,4 @@ function status() {
   };
 }
 
-module.exports = { install, uninstall, status, SHIMS, posixBlock, stripBlock };
+module.exports = { commandDir, install, uninstall, status, SHIMS, posixBlock, stripBlock };

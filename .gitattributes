@@ -1,0 +1,8 @@
+# Design files and build notes stay in the repository but out of downloads and releases.
+native/design export-ignore
+native/reference export-ignore
+native/spec export-ignore
+native/PROMPTS.md export-ignore
+native/BRIEF.md export-ignore
+native/PROGRESS.md export-ignore
+native/DECISIONS.md export-ignore

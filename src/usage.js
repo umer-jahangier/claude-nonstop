@@ -53,6 +53,15 @@ function readCredentials(account) {
   }
 }
 
+// When an account's sign-in file last changed (ms): 0 when there's none, or it's in a keychain.
+function credentialsChangedAt(account) {
+  try {
+    return fs.statSync(path.join(configDirOf(account) || path.join(os.homedir(), '.claude'), '.credentials.json')).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 // Reset times come with microseconds, which Date can't read; milliseconds are plenty.
 const when = (iso) => (iso ? Date.parse(String(iso).replace(/(\.\d{3})\d+/, '$1')) || null : null);
 const window = (v) => (v && typeof v.utilization === 'number' ? { pct: Math.max(0, Math.min(100, Math.round(v.utilization))), resetsAt: when(v.resets_at) } : null);
@@ -115,8 +124,13 @@ async function refresh(account, cfg = config.load()) {
   } catch (err) {
     return keep(err.message);
   }
+  // Offline: the numbers stay as they are, and there's nothing to say about the account.
+  if (r.offline) {
+    log(`usage: ${account.label}: couldn't ask (${r.body})`);
+    return before;
+  }
   if (r.status === 401) return keep('sign-in no longer accepted; sign in again');
-  if (r.status !== 200) return keep(`HTTP ${r.status}`);
+  if (r.status !== 200) return keep(r.status >= 500 ? `Anthropic is having problems (error ${r.status}); the numbers are from before` : `Anthropic didn't give the numbers (error ${r.status})`);
   let parsed;
   try {
     parsed = parse(r.body);
@@ -137,11 +151,38 @@ function refreshAll({ freshMs = 0 } = {}) {
   return Promise.all(due.map((a) => refresh(a, cfg).catch((err) => log(`usage: ${a.label}: ${err.message}`))));
 }
 
-// Runs in the gateway: fresh numbers every few minutes, cheaply (one small request each).
-function start() {
-  const every = Number(process.env.CLAUDE_NONSTOP_USAGE_EVERY_MS) || 5 * 60000;
-  setInterval(() => refreshAll({ freshMs: every - 30000 }), every).unref();
-  refreshAll();
+// Fresh numbers every few minutes, cheaply (one small request each), but only while requests go
+// out or somebody looks at them. Otherwise nothing changes, and nothing is asked.
+const EVERY = () => Number(process.env.CLAUDE_NONSTOP_USAGE_EVERY_MS) || 5 * 60000;
+let on = false;
+let timer = null;
+let used = false;
+let looking = 0;
+function round() {
+  timer = null;
+  if (!used && !looking) return;
+  used = false;
+  refreshAll({ freshMs: EVERY() * 0.9 });
+  timer = setTimeout(round, EVERY());
+  timer.unref();
+}
+function wanted() {
+  if (!on) return;
+  used = true;
+  if (!timer) round();
+}
+// Somebody opened the page (true) or closed it again (false).
+function looked(open) {
+  looking = Math.max(0, looking + (open ? 1 : -1));
+  if (open) wanted();
+}
+// Runs in the gateway.
+function start({ now = true } = {}) {
+  on = true;
+  events.bus.on('event', (e) => {
+    if (e.type === 'request') wanted();
+  });
+  if (now) refreshAll();
 }
 
-module.exports = { keychainService, readCredentials, parse, describe, refresh, refreshAll, start };
+module.exports = { wanted, looked, credentialsChangedAt, keychainService, readCredentials, parse, describe, refresh, refreshAll, start };

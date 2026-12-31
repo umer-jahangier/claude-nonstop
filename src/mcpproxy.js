@@ -120,7 +120,8 @@ async function handle(req, res, ctx) {
     }
   } catch (err) {
     if (res.destroyed) return;
-    return deny(res, 502, `couldn't reach ${new URL(entry.url).host} (${err.message})`);
+    log(`connectors: ${entry.name}: couldn't reach ${new URL(entry.url).host} (${(err.cause && err.cause.message) || err.message})`);
+    return deny(res, 502, `${entry.name} can't be reached right now. Check your internet connection, then try again.`);
   }
   if (up.status === 401 || up.status === 403) {
     // The app can't sign in on a gateway connector itself: say where to fix it, and don't

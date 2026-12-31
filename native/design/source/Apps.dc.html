@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apps</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0;background:#120a07}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FF9A4D}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #FF9A4D;outline-offset:2px}
+.scene{background:#120a07 url(/_blob/eab65bf03ef862eb3dd835a45a028bf4) center/cover;font-variant-numeric:tabular-nums}
+.win{background:rgba(7,5,4,.7);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border:1px solid rgba(255,255,255,.2);box-shadow:0 44px 100px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.28)}
+.card{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.16)}
+.btn{min-height:40px;padding:0 16px;border-radius:10px;background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);font-weight:620;white-space:nowrap}.btn:hover{background:rgba(255,255,255,.18)}
+.btn.hot{background:#FF7A1A;color:#000;box-shadow:none}.btn.hot:hover{background:#FF9A4D}.btn.small{min-height:34px;padding:0 10px;font-size:13px}
+.seg{display:flex;padding:3px;gap:2px;border-radius:11px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.seg>*{display:flex;align-items:center;min-height:34px;padding:0 14px;border-radius:8px;font-weight:600;color:#D8D0C9}.seg .on{background:rgba(255,255,255,.2);color:#FFF;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.track{height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}.track.thin{height:4px}.fill{height:100%;border-radius:3px;background:#FF7A1A}.fill.plain{background:#E9E2DB}
+.sw{width:40px;height:23px;box-sizing:border-box;padding:3px;border-radius:12px;background:rgba(255,255,255,.18);display:flex}.sw>span{width:17px;height:17px;border-radius:50%;background:#FFF;transition:margin .16s}.sw[data-on="true"]{background:#FF7A1A}.sw[data-on="true"]>span{margin-left:17px}
+.port{width:11px;height:30px;box-sizing:border-box;border-radius:6px;background:#060404;box-shadow:inset 0 2px 4px #000,0 0 0 2px #3A332F,0 0 0 3px rgba(255,255,255,.3)}.port[data-magnet="1"]{box-shadow:inset 0 2px 4px #000,0 0 0 2px #FF7A1A,0 0 0 7px rgba(255,122,26,.35)}
+.row:hover{background:rgba(255,255,255,.05)}
+.plug{position:absolute;left:0;top:0;z-index:6;width:42px;height:22px;margin:-11px 0 0 -42px;transform-origin:100% 50%;cursor:grab;touch-action:none}.plug::before{content:"";position:absolute;inset:-12px -8px}.plug .pin{opacity:0;transition:opacity .12s}.plug[data-lift="1"]{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.5))}.plug[data-free="1"] .pin{opacity:1}
+.tag{position:absolute;left:0;top:0;padding:3px 9px;border-radius:99px;background:rgba(20,14,11,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font-size:12px;font-weight:620;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.sw>span,.tag,.plug .pin{transition:none}}
+</style>
+<style>
+input::placeholder{color:#C9C0B8}
+</style>
+</helmet>
+<div class="scene" style="min-height: 100vh; box-sizing: border-box; padding: 42px 60px; display: grid; align-items: center; justify-items: center; color: #FFFFFF; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.4">
+<div class="win" style="position: relative; width: 100%; max-width: 1240px; min-height: 796px; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-height: 58px; padding: 0 6px 0 24px">
+<div style="flex: 1 1 200px; display: flex; align-items: center; gap: 10px"><svg width="28" height="17" viewBox="0 0 26 16" fill="none" stroke="#FF7A1A" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M13 8C10.500 4.500 9 2.500 6.500 2.500a5.500 5.500 0 0 0 0 11C9 13.500 10.500 11.500 13 8s4-5.500 6.500-5.500a5.500 5.500 0 0 1 0 11C17 13.500 15.500 11.500 13 8Z"></path></svg><span style="font-size: 15px; font-weight: 660; font-stretch: 108%">claude-nonstop</span></div>
+<nav aria-label="Sections" class="seg"><a href="Main.dc.html">Lines</a><a href="Sessions.dc.html">Sessions</a><a href="Apps.dc.html" class="on" aria-current="page">Apps</a><a href="Settings.dc.html">Settings</a></nav>
+<div style="flex: 1 1 200px; display: flex; align-items: center; justify-content: flex-end">
+<button aria-label="Minimize" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" aria-hidden="true"><path d="M1 6h10"></path></svg></button>
+<button aria-label="Maximize" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" fill="none" aria-hidden="true"><path d="M1.500 1.500h9v9h-9z"></path></svg></button>
+<button aria-label="Close" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11"></path></svg></button>
+</div>
+</header>
+<main style="flex: 1; display: flex; flex-wrap: wrap; gap: 20px; padding: 10px 24px 24px">
+<section style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 16px"><div><h1 style="margin: 0; font-size: 28px; line-height: 1.15; font-weight: 680; font-stretch: 112%">Apps</h1><p style="margin: 4px 0 0; color: #D8D0C9">Each of these runs on all your lines, in your order.</p></div><div class="card" style="border-radius: 18px; overflow: hidden"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 13px 20px; min-height: 44px"><div style="flex: 1 1 260px; min-width: 0"><div style="font-weight: 620">Claude Code</div><div style="color: #D8D0C9; font-size: 13px">The claude command, VS Code and Cursor terminals</div></div><span style="display: flex; align-items: center; gap: 8px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FF9A4D" stroke-width="2.200" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500"></path></svg>Set up</span></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 13px 20px; min-height: 44px; border-top: 1px solid rgba(255,255,255,.1)"><div style="flex: 1 1 260px; min-width: 0"><div style="font-weight: 620">Codex</div><div style="color: #D8D0C9; font-size: 13px">The codex command and the Codex app</div></div><span style="display: flex; align-items: center; gap: 8px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FF9A4D" stroke-width="2.200" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500"></path></svg>Set up</span></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 13px 20px; min-height: 44px; border-top: 1px solid rgba(255,255,255,.1)"><div style="flex: 1 1 260px; min-width: 0"><div style="font-weight: 620">Claude desktop app</div><div style="color: #D8D0C9; font-size: 13px">Writes its settings for you. Windows asks once</div></div><sc-if value="{{ todo }}" hint-placeholder-val="{{ true }}"><button class="btn hot" onClick="{{ setUp }}">Set up</button></sc-if><sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 8px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FF9A4D" stroke-width="2.200" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500"></path></svg>Set up</span></sc-if></div></div><div class="card" style="border-radius: 18px; overflow: hidden"><div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 660">Cursor and other tools</h2><p style="margin: 0 0 4px; color: #D8D0C9">Turn on Override OpenAI Base URL in the tool, then paste these two values.</p><div style="display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: rgba(0,0,0,.32)"><span style="flex: 0 0 74px; color: #D8D0C9">Base URL</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">http://127.0.0.1:43117/v1</span><button class="btn small">Copy</button></div><div style="display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: rgba(0,0,0,.32)"><span style="flex: 0 0 74px; color: #D8D0C9">API key</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">cn_••••••••••••••••</span><button class="btn small">Copy</button></div></div></div></section>
+<section style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><div style="flex: 1 1 200px"><h2 style="margin: 0; font-size: 22px; line-height: 1.15; font-weight: 680; font-stretch: 112%">Connectors</h2><p style="margin: 4px 0 0; color: #D8D0C9">For the Claude desktop app. Almost 600 to choose from.</p></div><button class="btn">Add by address</button></div>
+<label style="display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search connectors</span><input type="search" placeholder="Search connectors" value="{{ q }}" onInput="{{ setQ }}" style="min-height: 40px; padding: 0 12px; box-sizing: border-box; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #FFFFFF; font: inherit; width: 100%"></label>
+<div class="card" style="flex: 1; border-radius: 18px"><sc-for list="{{ list }}" as="c" hint-placeholder-count="9"><div style="display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 14px 0 20px; border-top: {{ c.sep }}"><div style="flex: 1; min-width: 0"><div style="font-weight: 620">{{ c.n }}</div><div style="color: #D8D0C9; font-size: 13px">{{ c.d }}</div></div><sc-if value="{{ c.on }}" hint-placeholder-val="{{ true }}"><button class="btn small" onClick="{{ c.flip }}">Change account</button></sc-if><sc-if value="{{ c.off }}" hint-placeholder-val="{{ false }}"><button class="btn small" onClick="{{ c.flip }}" style="color: #FF9A4D">Connect</button></sc-if></div></sc-for><sc-if value="{{ none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 20px; color: #D8D0C9">No connector matches. Add it by its address instead.</p></sc-if></div></section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+const C=[['GitHub','Connected with your GitHub CLI sign-in',1],['Notion','Connected',1],['n8n','Connected to one instance',1],['Gmail','Needs an OAuth app, set up once'],['Google Drive','Shares the Google app with Gmail'],['Slack','Needs an OAuth app, set up once'],['Vercel','Sign in on its own page'],['Linear','Sign in on its own page'],['Chrome','Uses your own Chrome and its logins']];
+class Component extends DCLogic {
+constructor(p){super(p);this.state={q:'',on:[0,1,2],desk:false};this.setQ=e=>this.setState({q:e.target.value});this.setUp=()=>this.setState({desk:true})}
+renderVals(){
+const S=this.state,q=S.q.toLowerCase(),list=C.map((c,i)=>({n:c[0],d:S.on.includes(i)&&!c[2]?'Connected':c[1],on:S.on.includes(i),off:!S.on.includes(i),flip:()=>{if(!S.on.includes(i))this.setState({on:[...S.on,i]})}})).filter(c=>c.n.toLowerCase().includes(q)).map((c,i)=>({...c,sep:i?'1px solid rgba(255,255,255,.1)':'0'}));
+return{q:S.q,setQ:this.setQ,setUp:this.setUp,todo:!S.desk,done:S.desk,list,none:!list.length};
+}
+}
+</script>
+</body>
+</html>

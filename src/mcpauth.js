@@ -111,7 +111,7 @@ async function register(meta, redirect) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ client_name: 'claude-nonstop', redirect_uris: [redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', application_type: 'native' }),
   });
-  if (!r.json || !r.json.client_id) throw Object.assign(new Error(`the service refused to register claude-nonstop (${(r.json && (r.json.error_description || r.json.error)) || `HTTP ${r.status}`})`), { code: 'register-refused' });
+  if (!r.json || !r.json.client_id) throw Object.assign(new Error(`the service refused to register claude-nonstop (${(r.json && (r.json.error_description || r.json.error)) || `error ${r.status}`})`), { code: 'register-refused' });
   return { id: r.json.client_id, secret: r.json.client_secret || null, redirect, registered: true };
 }
 
@@ -253,17 +253,19 @@ async function probe(url, headers) {
     let r = await fetch(url, { method: 'POST', headers: base, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-nonstop', version: '1' } } }) });
     if (r.status === 401 || r.status === 403) return { ok: false, status: r.status, why: 'the service refused the sign-in' };
     const init = await read(r);
-    if (!init || init.error) return { ok: false, why: (init && init.error && init.error.message) || `HTTP ${r.status}` };
+    if (!init || init.error) return { ok: false, why: (init && init.error && init.error.message) || `it answered with an error (${r.status})` };
     const sid = r.headers.get('mcp-session-id');
     const h = { ...base, 'mcp-protocol-version': (init.result && init.result.protocolVersion) || '2025-06-18', ...(sid ? { 'mcp-session-id': sid } : {}) };
     await fetch(url, { method: 'POST', headers: h, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) }).then((x) => x.text()).catch(() => {});
     r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) });
     const list = await read(r);
-    if (!list || list.error) return { ok: false, status: r.status, why: (list && list.error && list.error.message) || `HTTP ${r.status}` };
+    if (!list || list.error) return { ok: false, status: r.status, why: (list && list.error && list.error.message) || `it answered with an error (${r.status})` };
     return { ok: true, tools: (list.result && list.result.tools || []).length };
   } catch (err) {
-    return { ok: false, why: err.message };
+    require('./files').log(`connectors: ${new URL(url).host}: ${(err.cause && err.cause.message) || err.message}`);
+    return { ok: false, why: "it can't be reached right now" };
   }
 }
 
-module.exports = { discover, start, callback, accessToken, connected, saved, forget, clientFor, saveClient, redirectUri, probe };
+module.exports = {
+  waiting: () => [...pending.values()].some((p) => Date.now() - p.at < 20 * 60000), discover, start, callback, accessToken, connected, saved, forget, clientFor, saveClient, redirectUri, probe };

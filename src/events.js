@@ -40,4 +40,17 @@ function stats() {
   return { requestsToday: today.requests, errorsToday: today.errors, byKey: { ...today.byKey } };
 }
 
-module.exports = { bus, emit, notify, stats, recent: () => recent.slice() };
+module.exports = {
+  bus,
+  emit,
+  notify,
+  stats,
+  recent: () => recent.slice(),
+  // For memory.js. A service's own words about a refusal stay in the log only.
+  remember: () => ({ recent: recent.map(({ detail, ...e }) => e), today }),
+  recall: (m) => {
+    if (Array.isArray(m.recent)) recent.unshift(...m.recent.slice(-60));
+    if (recent.length > 60) recent.splice(0, recent.length - 60);
+    if (m.today && m.today.day === today.day) today = { day: today.day, requests: today.requests + m.today.requests, errors: today.errors + m.today.errors, byKey: { ...m.today.byKey, ...today.byKey } };
+  },
+};

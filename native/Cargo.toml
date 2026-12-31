@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["app", "core", "gate", "glass", "measure", "notch"]
+
+[workspace.package]
+version = "1.27.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Small and quick to start, which matters more here than the last bit of speed.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Drawing is all arithmetic: without this, its tests take a minute.
+[profile.dev.package.notch-core]
+opt-level = 2

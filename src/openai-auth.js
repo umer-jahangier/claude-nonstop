@@ -13,6 +13,7 @@ const os = require('os');
 const path = require('path');
 const vault = require('./vault');
 const { request } = require('./http');
+const { unreachable } = require('./link');
 const { log } = require('./files');
 
 // Read when used, so a test or an override set after loading still applies.
@@ -95,8 +96,9 @@ async function tokenRequest(form, { json = false } = {}) {
   try {
     parsed = JSON.parse(r.body);
   } catch {}
+  if (r.offline) throw unreachable(issuer(), r.body);
   if (r.status !== 200 || !parsed || !parsed.access_token) {
-    const why = (parsed && (parsed.error_description || parsed.error)) || (r.status ? `HTTP ${r.status}` : r.body);
+    const why = (parsed && (parsed.error_description || parsed.error)) || `error ${r.status}`;
     const err = new Error(`OpenAI sign-in: ${why}`);
     err.status = r.status;
     err.code = parsed && parsed.error;
@@ -106,8 +108,15 @@ async function tokenRequest(form, { json = false } = {}) {
 }
 
 // Renews a sign-in with its refresh token and saves the result. Throws when OpenAI refuses
-// (the account signed out everywhere, say), with `err.code === 'invalid_grant'` then.
-async function refresh(accountId) {
+// (the account signed out everywhere, say), with `err.code === 'invalid_grant'` then, and when
+// OpenAI can't be reached, with `err.offline`. Asked for by several requests at once (they all
+// waited for the connection, say), it's renewed once: a refresh token works only one time.
+const renewing = new Map(); // account id -> promise
+function refresh(accountId) {
+  if (!renewing.has(accountId)) renewing.set(accountId, renew(accountId).finally(() => renewing.delete(accountId)));
+  return renewing.get(accountId);
+}
+async function renew(accountId) {
   const creds = stored(accountId);
   if (!creds || !creds.refreshToken) throw new Error('no sign-in saved for this account');
   const tokens = await tokenRequest({ grant_type: 'refresh_token', client_id: CLIENT_ID, refresh_token: creds.refreshToken, scope: 'openid profile email' }, { json: true });
@@ -198,7 +207,7 @@ async function startLogin(accountId, { timeoutMs = 15 * 60000 } = {}) {
       reply(200, SUCCESS_PAGE);
       finish(null, creds);
     } catch (err) {
-      reply(502, FAIL_PAGE(err.message));
+      reply(502, FAIL_PAGE(require('./causes').plain(err, 'OpenAI')));
       finish(err);
     }
   });

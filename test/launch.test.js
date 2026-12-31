@@ -56,7 +56,7 @@ test('moves to the next account when the main one hit its limit', async () => {
   const [s] = sessions();
   assert.equal(s.account, profile.id);
   assert.equal(s.env.CLAUDE_CONFIG_DIR, profile.configDir);
-  assert.match(r.stderr, /hit your session limit/);
+  assert.match(r.stderr, /Main account is at its limit until .*\d{1,2}:\d\d [AP]M\./);
 });
 
 test('remembers a limited account for a while instead of checking it every launch', async () => {
@@ -155,7 +155,7 @@ test('says what to do when every key is used up', async () => {
   });
   const r = await runCli(['--api'], { env });
   assert.equal(r.code, 1);
-  assert.match(r.stderr, /"Empty" is used up right now/);
+  assert.match(r.stderr, /The key Empty has no credit left\. Add credit in the Anthropic Console\./);
 });
 
 test('a key placed before the accounts is used first, and paused lines are skipped', async () => {

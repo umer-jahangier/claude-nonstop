@@ -131,6 +131,9 @@ function readHead(file) {
   }
 }
 
+// How the page names a chat: its path under projects/.
+const chatId = (file) => path.relative(projectsDir(), path.resolve(file)).split(path.sep).join('/');
+
 const fileOf = (id) => {
   const file = path.resolve(projectsDir(), id);
   if (!file.startsWith(path.resolve(projectsDir()) + path.sep) || !file.endsWith('.jsonl') || !fs.existsSync(file)) throw new Error(`no chat ${id}`);
@@ -268,4 +271,4 @@ async function shareMerged(m) {
   }
 }
 
-module.exports = { listChats, mergeChats, shareMerged, condense, readHead };
+module.exports = { chatId, listChats, mergeChats, shareMerged, condense, readHead };

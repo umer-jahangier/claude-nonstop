@@ -143,6 +143,12 @@ function masterKey() {
   throw new Error('could not store the vault key in any credential store');
 }
 
+// The key as the notch program unlocked it, which takes a millisecond instead of the second
+// PowerShell needs. It came over standard input (rest.js).
+function unlocked(hex) {
+  if (/^[0-9a-f]{64}$/.test(hex || '')) cached = Buffer.from(hex, 'hex');
+}
+
 function describe() {
   const info = readJson(paths.KEYSTORE, null);
   return info && backends[info.backend] ? backends[info.backend].label : null;
@@ -155,4 +161,4 @@ function removeMasterKey() {
   cached = null;
 }
 
-module.exports = { masterKey, describe, removeMasterKey, SERVICE };
+module.exports = { masterKey, unlocked, describe, removeMasterKey, SERVICE };

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>State icon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0}
+.ic-turn{transform-origin:12px 12px;animation:icturn 1.5s linear infinite}.ic-bar{transform-box:fill-box;transform-origin:50% 50%;animation:icbar .62s ease-in-out infinite alternate}.ic-b2{animation-duration:.78s;animation-delay:-.3s}.ic-b3{animation-duration:.54s;animation-delay:-.15s}.ic-b4{animation-duration:.7s;animation-delay:-.42s}.ic-ask{animation:icask .85s ease-in-out infinite alternate}
+@keyframes icturn{to{transform:rotate(360deg)}}@keyframes icbar{from{transform:scaleY(.42)}to{transform:none}}@keyframes icask{from{opacity:.45}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ic-turn,.ic-bar,.ic-ask{animation:none}}
+</style>
+</helmet>
+<div role="img" aria-label="{{ label }}" style="position: relative; width: {{ s }}; height: {{ s }}; background: {{ ground }}">
+<svg width="100%" height="100%" viewBox="0 0 24 24" fill="{{ c }}" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible; opacity: .95; filter: blur({{ b1 }})"><sc-if value="{{ is.thinking }}" hint-placeholder-val="{{ true }}"><g class="ic-turn"><circle cx="12" cy="5.200" r="4"></circle><circle cx="17.900" cy="15.400" r="3.200" opacity=".78"></circle><circle cx="6.100" cy="15.400" r="2.500" opacity=".55"></circle></g></sc-if>
+<sc-if value="{{ is.working }}" hint-placeholder-val="{{ false }}"><rect class="ic-bar" x="2.600" y="7" width="3.400" height="10" rx="1.700"></rect><rect class="ic-bar ic-b2" x="7.733" y="2.500" width="3.400" height="19" rx="1.700"></rect><rect class="ic-bar ic-b3" x="12.867" y="5" width="3.400" height="14" rx="1.700"></rect><rect class="ic-bar ic-b4" x="18" y="8.500" width="3.400" height="7" rx="1.700"></rect></sc-if>
+<sc-if value="{{ is.needs }}" hint-placeholder-val="{{ false }}"><g class="ic-ask"><rect x="9.900" y="2.200" width="4.200" height="12.600" rx="2.100"></rect><circle cx="12" cy="19.400" r="2.500"></circle></g></sc-if>
+<sc-if value="{{ is.limit }}" hint-placeholder-val="{{ false }}"><path fill-rule="evenodd" d="M12 2.200a9.800 9.800 0 1 0 .01 0zM7.600 10.300h8.800a1.700 1.700 0 0 1 0 3.400H7.600a1.700 1.700 0 0 1 0-3.400z"></path></sc-if>
+<sc-if value="{{ is.idle }}" hint-placeholder-val="{{ false }}"><path d="M21.300 14.700A9.600 9.600 0 1 1 9.300 2.700a.7.7 0 0 1 .86.950 7.700 7.700 0 0 0 10.190 10.190.7.7 0 0 1 .950.860Z"></path></sc-if></svg>
+<svg width="100%" height="100%" viewBox="0 0 24 24" fill="{{ c }}" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible; opacity: .6; filter: blur({{ b2 }})"><sc-if value="{{ is.thinking }}" hint-placeholder-val="{{ true }}"><g class="ic-turn"><circle cx="12" cy="5.200" r="4"></circle><circle cx="17.900" cy="15.400" r="3.200" opacity=".78"></circle><circle cx="6.100" cy="15.400" r="2.500" opacity=".55"></circle></g></sc-if>
+<sc-if value="{{ is.working }}" hint-placeholder-val="{{ false }}"><rect class="ic-bar" x="2.600" y="7" width="3.400" height="10" rx="1.700"></rect><rect class="ic-bar ic-b2" x="7.733" y="2.500" width="3.400" height="19" rx="1.700"></rect><rect class="ic-bar ic-b3" x="12.867" y="5" width="3.400" height="14" rx="1.700"></rect><rect class="ic-bar ic-b4" x="18" y="8.500" width="3.400" height="7" rx="1.700"></rect></sc-if>
+<sc-if value="{{ is.needs }}" hint-placeholder-val="{{ false }}"><g class="ic-ask"><rect x="9.900" y="2.200" width="4.200" height="12.600" rx="2.100"></rect><circle cx="12" cy="19.400" r="2.500"></circle></g></sc-if>
+<sc-if value="{{ is.limit }}" hint-placeholder-val="{{ false }}"><path fill-rule="evenodd" d="M12 2.200a9.800 9.800 0 1 0 .01 0zM7.600 10.300h8.800a1.700 1.700 0 0 1 0 3.400H7.600a1.700 1.700 0 0 1 0-3.400z"></path></sc-if>
+<sc-if value="{{ is.idle }}" hint-placeholder-val="{{ false }}"><path d="M21.300 14.700A9.600 9.600 0 1 1 9.300 2.700a.7.7 0 0 1 .86.950 7.700 7.700 0 0 0 10.190 10.190.7.7 0 0 1 .950.860Z"></path></sc-if></svg>
+<svg width="100%" height="100%" viewBox="0 0 24 24" fill="{{ top }}" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible"><sc-if value="{{ is.thinking }}" hint-placeholder-val="{{ true }}"><g class="ic-turn"><circle cx="12" cy="5.200" r="4"></circle><circle cx="17.900" cy="15.400" r="3.200" opacity=".78"></circle><circle cx="6.100" cy="15.400" r="2.500" opacity=".55"></circle></g></sc-if>
+<sc-if value="{{ is.working }}" hint-placeholder-val="{{ false }}"><rect class="ic-bar" x="2.600" y="7" width="3.400" height="10" rx="1.700"></rect><rect class="ic-bar ic-b2" x="7.733" y="2.500" width="3.400" height="19" rx="1.700"></rect><rect class="ic-bar ic-b3" x="12.867" y="5" width="3.400" height="14" rx="1.700"></rect><rect class="ic-bar ic-b4" x="18" y="8.500" width="3.400" height="7" rx="1.700"></rect></sc-if>
+<sc-if value="{{ is.needs }}" hint-placeholder-val="{{ false }}"><g class="ic-ask"><rect x="9.900" y="2.200" width="4.200" height="12.600" rx="2.100"></rect><circle cx="12" cy="19.400" r="2.500"></circle></g></sc-if>
+<sc-if value="{{ is.limit }}" hint-placeholder-val="{{ false }}"><path fill-rule="evenodd" d="M12 2.200a9.800 9.800 0 1 0 .01 0zM7.600 10.300h8.800a1.700 1.700 0 0 1 0 3.400H7.600a1.700 1.700 0 0 1 0-3.400z"></path></sc-if>
+<sc-if value="{{ is.idle }}" hint-placeholder-val="{{ false }}"><path d="M21.300 14.700A9.600 9.600 0 1 1 9.300 2.700a.7.7 0 0 1 .86.950 7.700 7.700 0 0 0 10.190 10.190.7.7 0 0 1 .950.860Z"></path></sc-if></svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["thinking","working","needs","limit","idle"],"default":"thinking"},"size":{"editor":null},"$preview":{"width":120,"height":120}}'>
+const C={thinking:['#FF7A1A','#FF9440','Thinking'],working:['#22D873','#4BEB93','Working'],needs:['#FFFFFF','#FFFFFF','Claude needs you'],limit:['#FF3B2E','#FF5A4E','Limit reached'],idle:['#3E93FF','#6BADFF','Idle']};
+class Component extends DCLogic {
+renderVals(){const k=C[this.props.status]?this.props.status:'thinking',s=this.props.size??120,is={};Object.keys(C).forEach(x=>{is[x]=x===k});
+return{is,s:s+'px',c:C[k][0],top:C[k][1],label:C[k][2],b1:(s*.12).toFixed(1)+'px',b2:(s*.34).toFixed(1)+'px',ground:this.props.size==null?'#050403':'transparent'}}
+}
+</script>
+</body>
+</html>

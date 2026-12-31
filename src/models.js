@@ -131,6 +131,18 @@ function refresh({ force = false } = {}) {
   return running;
 }
 
+// The page was opened: worth reading them again if that was more than an hour ago.
+let askedAt = Infinity;
+function start({ now = true } = {}) {
+  askedAt = 0;
+  if (now) wanted();
+}
+function wanted() {
+  if (Date.now() - askedAt < 3600000) return;
+  askedAt = Date.now();
+  refresh().catch((err) => log(`models: ${err.message}`));
+}
+
 // A provider's models for a picker: the live list when there is one, then any built-in
 // names it didn't include. [[id, name]].
 function list(id) {
@@ -140,4 +152,4 @@ function list(id) {
   return [...live, ...p.models.filter((m) => !seen.has(m[0]))];
 }
 
-module.exports = { refresh, list, pretty };
+module.exports = { start, wanted, refresh, list, pretty };

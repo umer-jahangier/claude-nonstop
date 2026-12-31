@@ -342,7 +342,7 @@ test('an OpenAI key is tested against the free model list', async () => {
   const [ok, bad] = vault.load().keys;
   assert.equal((await keys.check(ok, config.load())).verdict, 'ok');
   const r = await keys.check(bad, config.load());
-  assert.equal(r.verdict, 'used-up');
+  assert.equal(r.verdict, 'refused');
   assert.match(r.detail, /Incorrect API key/);
 });
 

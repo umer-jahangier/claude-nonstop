@@ -53,6 +53,12 @@ Setup:
 
 async function main(argv) {
   const [cmd, ...rest] = argv;
+  // Woken up by the notch program (rest.js) while somebody waits: only what an answer needs is
+  // loaded.
+  if (cmd === 'serve' && rest.includes('--behind')) {
+    await require('./server').serve({ behind: true });
+    return new Promise(() => {});
+  }
   const launch = () => require('./launch');
   const commands = () => require('./commands');
   switch (cmd) {

@@ -24,6 +24,10 @@ function fill(v) {
     oauthClients: v.oauthClients && typeof v.oauthClients === 'object' ? v.oauthClients : {},
     gatewayToken: v.gatewayToken || null,
     uiToken: v.uiToken || null,
+    // For the notch and widget: may read what's going on and pick a line, nothing more (ui.js).
+    notchToken: v.notchToken || null,
+    // For Claude Code's hooks: works on POST /hook only (live.js).
+    hookToken: v.hookToken || null,
   };
 }
 
@@ -53,12 +57,13 @@ function save(v) {
   });
 }
 
-// Loads the vault, creating the gateway and UI tokens on first use.
+const TOKENS = ['gatewayToken', 'uiToken', 'notchToken', 'hookToken'];
+
+// Loads the vault, creating its access tokens on first use.
 function loadWithTokens() {
   const v = load();
-  if (!v.gatewayToken || !v.uiToken) {
-    v.gatewayToken = v.gatewayToken || newToken();
-    v.uiToken = v.uiToken || newToken();
+  if (TOKENS.some((name) => !v[name])) {
+    for (const name of TOKENS) v[name] = v[name] || newToken();
     save(v);
   }
   return v;

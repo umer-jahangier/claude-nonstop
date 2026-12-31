@@ -31,6 +31,7 @@ That's the default order. Mix it however you like (say Work account, then a key,
 - [Set it up in two minutes](#set-it-up-in-two-minutes)
 - [Everyday use](#everyday-use)
 - [The web page](#the-web-page)
+- [The notch, the taskbar widget and the app window](#the-notch-the-taskbar-widget-and-the-app-window)
 - [The Claude desktop app](#the-claude-desktop-app)
 - [Connectors](#connectors)
 - [Cloud sessions and merging](#cloud-sessions-and-merging)
@@ -55,12 +56,14 @@ That's the default order. Mix it however you like (say Work account, then a key,
 - **Cloud sessions come home.** **Bring All Cloud Sessions Here** copies the Claude Code sessions from every account's cloud, and ChatGPT accounts' Codex Cloud threads, to this computer, where Claude Code, Codex and the desktop app all open them. Work on one repository from several accounts lands in one project with a handoff note. It works on an account that's at its limit, too. See [Cloud sessions and merging](#cloud-sessions-and-merging).
 - **Merge chats.** Pick chats from any account or Codex and merge them into one, to carry on with everything in context.
 - **One-click connectors.** Almost 600 connectors for the desktop app, with the most used first (GitHub, Gmail, Drive, Calendar, Slack, n8n, HighLevel, Vercel, Cloudflare, Notion, HubSpot). claude-nonstop signs in to each for the app, keeps the sign-in fresh, tests it, and lets you change the account behind it. See [Connectors](#connectors).
+- **See what Claude is doing without looking for it.** A small notch at the edge of your screen shows whether Claude is thinking, working, done or waiting for your answer, and how much of the line in use is left. Rest the pointer on it for your sessions, every account and one-click switching. Prefer the taskbar? There's a widget for it, on the left or the right. On Windows both together use a little over 2 MB of memory, and almost no processor time while nothing happens. See [The notch](#the-notch-the-taskbar-widget-and-the-app-window).
+- **Keeps going when your internet doesn't.** Without a connection your requests wait, and go out by themselves when it's back. No account or key is blamed for it, and every message says what happened, whether it fixes itself and what to do if it doesn't.
 - **One command to install, nothing to configure by hand.** It brings its own Node.js, installs Claude Code if you don't have it, and sets everything up.
 - **A web page at `https://claude.nonstop`** to add accounts and keys, see what's in use, and switch lines by dragging a cable. The cable follows the line requests actually go out on; each account shows its usage left, and one at its limit or turned off by its organization shows as such and is skipped. Dark by default, with Light and Automatic (your computer's setting) one click away.
 - **Works in the terminal and in the Claude desktop app**, on macOS, Windows and Linux.
 - **ChatGPT and Gemini too.** Add ChatGPT and Gemini accounts and OpenAI and Gemini keys (`sk-proj-…`, `AQ.…`, `AIza…`) next to your Claude ones. Codex, Cursor and other OpenAI-format tools point at the same gateway, and every tool can run on every line: requests are translated between Anthropic's, OpenAI's and Gemini's formats on the way. The model pickers list each service's current models.
 - **Your secrets stay on your computer, encrypted.** Keys are only ever sent to Anthropic.
-- **Updates itself** from signed GitHub releases, within the hour, on by default.
+- **Updates itself** from signed GitHub releases, within a day, on by default.
 
 ## Install
 
@@ -85,7 +88,8 @@ The installer takes about a minute. It:
 3. sets up the Claude desktop app to run on your API keys, if you have it;
 4. starts the local gateway now, and every time you log in;
 5. makes plain `claude` go through claude-nonstop;
-6. opens the web page.
+6. adds the notch, the taskbar widget and the app window, ready-made and checked against the release key, where there are some for your computer;
+7. opens the app window, or the page in your browser.
 
 ### What you'll be asked
 
@@ -103,7 +107,7 @@ Say no to the short address and the page lives at `http://claude-nonstop.localho
 
 ## Set it up in two minutes
 
-1. **Open the web page.** The installer opens it for you. Later, run `claude-nonstop ui` (it signs you in with a one-time link, so only you can use the page), or go to `https://claude.nonstop`.
+1. **Open the page.** The installer opens it for you. Later, open claude-nonstop from the Start menu, or run `claude-nonstop ui` (it signs you in with a one-time link, so only you can use the page). In a browser it's at `https://claude.nonstop`.
 2. **Add your accounts.** Your normal Claude Code login is already there as **Main account**. For each extra Claude subscription, click **Add Account…**, give it a name, and sign in on Anthropic's page that opens in your browser. As soon as you're signed in, the page checks whether the account has usage left.
 3. **Add your API keys.** Click **Add API Key…** and paste a key from [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). Each key is tested as soon as you save it.
 
@@ -126,23 +130,26 @@ claude-nonstop: using Work (subscription)
 - **Hit a limit in the middle of your work?** Nothing to do. claude-nonstop reopens the same conversation on your next account (or your API keys) and tells Claude to continue where it left off. You'll see Claude Code restart for a moment, then the work carries on.
 - **Only one account, or everything is out?** Claude Code waits in the open session and continues the task by itself when your limit resets (shown as *Continuing automatically at 3:45pm*). On API keys, claude-nonstop does the waiting and continues as soon as an account or a key has usage again. Leave the terminal open.
 - **Running on API keys?** When a key runs out, the next key takes over on the very same request.
+- **Lost your connection?** Nothing to do. Requests wait up to 4 minutes for it, and Claude Code asks again after that. In a terminal, a turn that ended because of the connection continues once it's back.
 - **Want a particular line right now?** On the web page, drag the cable's plug onto it, or choose **Use This Account** / **Use This Key** in its **…** menu. A key switches at once, even mid-session; an account applies to your next session. Click **Use Automatic** to hand control back.
 - **Force a mode for one session:** `claude-nonstop --api` uses only API keys, `claude-nonstop --sub` only subscription accounts.
-- **Keep an eye on it.** The page's **Activity** list shows every request, switch and new session as it happens, and its tab icon turns red when every API key is used up.
+- **Keep an eye on it.** The page's **Activity** list shows every request, switch and new session as it happens, and its tab icon changes when every API key is used up.
 
 ## The web page
 
+It has four parts: **Lines**, **Sessions**, **Apps** and **Settings**. The app window shows the same page without a browser around it.
+
 | Part | What it does |
 | --- | --- |
-| Status card | The line in use (or the one your next session starts on), what takes over if it runs out, and whether you're on **Automatic** |
+| Lines, at the top | The line in use (or the one your next session starts on), how much of its session and week is left and until when, what takes over if it runs out, and whether you're on **Automatic** |
 | Alerts | Anything that needs you: an account that isn't signed in, a used-up key (with a **Top Up** link), no keys yet |
 | Accounts and API keys | One list, tried top to bottom. Drag a line by its **≡** handle (or focus it and press ↑/↓) to mix accounts and keys in any order. Each line has a switch to pause it and a **…** menu: Use This Account/Key, Check Usage or Test Key, Sign In Again, Rename, Pause/Resume, Move Up/Down, Remove. **Test All Keys** tests every key |
 | The cable | Plugged into the line in use. Drag its plug onto another line to switch to it; the plug's light blinks for every request |
-| Globe | A light travels from your computer to Anthropic and back for every gateway request. Drag it to spin it |
+| Globe and timer | A light travels from your computer to Anthropic and back for every gateway request. Drag it to spin it, or turn it into a timer that counts down to the next reset |
 | Activity | Every request, key switch and new session, live |
-| Apps tab | Sets up the Claude desktop app, Codex and Cursor with one click (manual steps as a fallback), and holds the desktop app's [connectors](#connectors) |
-| Settings tab | Appearance (Dark by default, Light, or Automatic to follow your computer), the default model on each service's lines, how long a used-up key or a limited account is skipped, and what's set up on this computer |
-| Bring All Cloud Sessions Here, Merge Chats | [Cloud sessions and merging](#cloud-sessions-and-merging) |
+| Sessions | Every chat on this computer and in your accounts' clouds, with search. Bring them here, or merge several into one |
+| Apps | Sets up the Claude desktop app, Codex and Cursor with one click (manual steps as a fallback), and holds the desktop app's [connectors](#connectors) |
+| Settings | The notch and the widget; dark, light or your computer's theme; starting at login; how long a used-up key or a limited account is skipped; the default model on each service's lines |
 
 **Addresses.** Any of these opens the page:
 
@@ -151,6 +158,22 @@ claude-nonstop: using Work (subscription)
 | `https://claude.nonstop` (or `https://claude-nonstop`) | After setup added the short address. `http://` sends you to `https://` |
 | `http://claude-nonstop.localhost` | Always works, no setup needed |
 | `http://claude-nonstop.localhost:43117` | Always works too, even if something else on your computer already uses port 80 or 443 |
+
+## The notch, the taskbar widget and the app window
+
+Three small programs make claude-nonstop part of your desktop. They come with it on Windows, macOS and Linux, and everything else works without them.
+
+| | What it does |
+| --- | --- |
+| **The notch** | Sits at an edge of your screen. Its icon shows what Claude is doing: dots turn while it thinks, bars move while it works, an exclamation mark when it needs you, a stop sign at a limit, a moon when it's idle. The two rings show how much of the session and the week is left |
+| **Its panel** | Rest the pointer on the notch, click it, or press Windows + Alt + C (Control + Option + C on a Mac). Your sessions with a button to go to each, every account with what's left of it, and one click to switch |
+| **The widget** | The same on the Windows taskbar, on its left or right side, in three looks. On a Mac it's in the menu bar, on Linux among the tray icons |
+| **The app window** | The page in a window of its own. Open it from the Start menu, from the panel, or with `claude-nonstop ui`. Closing it ends it; everything else goes on |
+
+- **It keeps out of the way.** Over other apps the notch shrinks to a thin line, or hides, or stays, as you choose. It never shows over full screen apps and never takes the keyboard from what you're typing in.
+- **Move it** by dragging it to any edge. Right-click it for its other looks, or to hide it for an hour. Everything is under **Settings**, Notch and widget. Switch both off there, and neither runs any more.
+- **On Linux**, a desktop with a place for such things (KDE, Sway, Hyprland, COSMIC) or X11 shows it in full. GNOME on Wayland tells nobody where windows are, so there it stays a thin line until Claude needs you, and the tray icon does the rest.
+- **Let the gateway sleep** if you like: under **Settings**, General, it can stop after 10 quiet minutes. The notch holds its place and starts it again with the next request, which then takes a moment longer. It's new and off until you turn it on.
 
 ## The Claude desktop app
 
@@ -251,7 +274,7 @@ requires_openai_auth = false
 | `claude-nonstop [claude args]` | The same, without the shortcut |
 | `claude-nonstop --api [args]` | Use API keys only |
 | `claude-nonstop --sub [args]` | Use subscription accounts only |
-| `claude-nonstop ui` | Open the web page |
+| `claude-nonstop ui` | Open the app window, or the page in your browser where there's none (`--browser` always takes the browser) |
 | `claude-nonstop status` | What's set up, what's in use, and your order |
 | `claude-nonstop move <n> up\|down` | Move account or key n (its number in `status`) one place |
 | `claude-nonstop pause <n>` / `resume <n>` | Stop using account or key n without removing it, or use it again |
@@ -279,6 +302,7 @@ requires_openai_auth = false
 | `claude-nonstop sessions merge <into\|new> <chat>…` | Merge chats into one |
 | `claude-nonstop ssh [add\|remove] <host>` | Let the desktop app's SSH sessions on a server reach the gateway |
 | `claude-nonstop setup` | Run the whole setup again (safe to repeat) |
+| `claude-nonstop-notch --open` | Open or close the notch's panel, to bind to a key of your own (the program is in `~/.claude-nonstop/native`) |
 | `claude-nonstop service install` / `uninstall` | Start the gateway at login, or stop doing so |
 | `claude-nonstop shell install` / `uninstall` | Make plain `claude` go through claude-nonstop, or undo it |
 | `claude-nonstop update` | Install the newest version now |
@@ -296,7 +320,7 @@ Claude Code's own subcommands (`claude mcp`, `claude doctor`, `claude update`, `
 
 **Mid-session.** claude-nonstop starts Claude Code with a few background hooks ([`StopFailure`](https://code.claude.com/docs/en/hooks#stopfailure) and friends, documented Claude Code features). When a turn stops on a usage limit or a used-up key, the hook tells claude-nonstop, which checks the next lines in your relay. If one has usage, it reopens the same conversation there with `claude --resume <session> "Continue where you left off."`, keeping the flags you started with. If nothing has usage, it leaves the session alone: on a claude.ai account, Claude Code's own [automatic continue](https://code.claude.com/docs/en/interactive-mode.md#wait-for-a-usage-limit-to-reset) picks the task up at the reset; on API keys, claude-nonstop checks again every few minutes and reopens the conversation when something frees up. Your own hooks and `--settings` keep working alongside.
 
-**Back to your subscription.** In Automatic mode, a session that ended up on API keys doesn't stay there: every 5 minutes claude-nonstop asks the accounts above the keys in your order whether they have usage again, and when one does, the conversation moves back to it as soon as Claude finishes its current turn (`claude --resume <session>`, with nothing typed for you). When you've plugged the cable into a line yourself, sessions stay on it.
+**Back to your subscription.** In Automatic mode, a session that ended up on API keys doesn't stay there: while Claude works, every 5 minutes at most, claude-nonstop asks the accounts above the keys in your order whether they have usage again, and when one does, the conversation moves back to it as soon as Claude finishes its current turn (`claude --resume <session>`, with nothing typed for you). When you've plugged the cable into a line yourself, sessions stay on it.
 
 **API keys.** Claude Code talks to the gateway at `http://127.0.0.1:43117`, which forwards each request to Anthropic with your first working key. A key that answers *credit balance too low*, *spend limit reached*, *invalid* or *not allowed* is marked used up, the same request is sent again on the next key, and the used-up key is skipped for 30 minutes before it's tried again, in case you topped it up. If the gateway isn't running, claude-nonstop hands Claude Code a key helper instead, which picks a key again every two minutes.
 
@@ -307,6 +331,7 @@ Claude Code's own subcommands (`claude mcp`, `claude doctor`, `claude update`, `
 - **Everything runs on your computer.** The gateway and the web page accept connections from this computer only, and answer only to their own names.
 - **API keys are encrypted at rest** (AES-256-GCM). The encryption key is held by the macOS Keychain, Windows DPAPI or the Linux Secret Service; headless Linux machines without one fall back to a file only you can read, and the page tells you when that's the case.
 - **Keys are only sent to the service they belong to**: Claude keys to `api.anthropic.com`, OpenAI keys to `api.openai.com`, ChatGPT sign-ins to `chatgpt.com`. After you save a key, only a masked form is ever shown again.
+- **The notch has a token of its own** that can only read what's shown on it, pick a line, start a check and change its own settings. It can't read a key, a token or a chat. What Claude Code tells it about a session (which tool, which file name) is kept in memory only.
 - **The web page needs a one-time link** from `claude-nonstop ui`, which becomes an HttpOnly, SameSite=Strict cookie. Every request also carries a header other websites can't send, so pages you visit can't reach it.
 - **The gateway has its own random token**, so other programs on your computer can't spend your keys.
 - **HTTPS uses a certificate made on your computer.** The certificate authority that signs it is used once, for this computer's own names, and its private key is thrown away immediately: it's never saved, so it can never sign anything else. It is also name-constrained: browsers, macOS and OpenSSL accept what it signs only for `claude.nonstop`, `claude-nonstop`, `localhost` (and `*.localhost`), `127.0.0.1` and `::1`, so it couldn't vouch for any other site even in principle. The certificate itself lists only the DNS names, because Claude Code (which runs on Bun) refuses one that lists an IP address under such an authority. Uninstalling removes it from your trusted certificates.
@@ -324,6 +349,7 @@ Nothing is hidden. Here's everything, and how each part is undone:
 | The app, its Node.js, your encrypted keys and settings | `~/.claude-nonstop` | `claude-nonstop uninstall --purge` |
 | The `claude` shortcut | A marked block in your zsh, bash and fish startup files; on Windows, a `claude.cmd` placed first on your user PATH | `claude-nonstop shell uninstall` |
 | Codex's model provider | `model`, `model_provider` and a `[model_providers.claude-nonstop]` table in `~/.codex/config.toml` (earlier values kept in `~/.claude-nonstop/codex.json`) | `claude-nonstop uninstall` |
+| The notch, the widget and the app window | `~/.claude-nonstop/native`; a Start menu entry on Windows, `~/Applications/claude-nonstop.app` on macOS, `~/.local/share/applications` and `~/.config/autostart` on Linux | `claude-nonstop uninstall` |
 | Start at login | macOS LaunchAgent `dev.claude-nonstop.gateway`; Linux systemd user service `claude-nonstop` (or an autostart entry); Windows `HKCU\…\Run` entry | `claude-nonstop service uninstall` |
 | Short address | A marked block in your hosts file (`/etc/hosts`, or `C:\Windows\System32\drivers\etc\hosts`) | `claude-nonstop uninstall` |
 | Trusted certificate | macOS login keychain; Windows current-user root store; Linux browser certificate stores | `claude-nonstop uninstall` |
@@ -332,11 +358,13 @@ Nothing is hidden. Here's everything, and how each part is undone:
 
 ## Updating
 
-claude-nonstop checks GitHub for a new release every hour (and a minute after it starts) and installs it by itself, so you rarely need to do anything. It installs only releases signed with the claude-nonstop release key (see [Security and privacy](#security-and-privacy)). To update right now:
+claude-nonstop checks GitHub for a new release every day (and a minute after it starts) and installs it by itself, so you rarely need to do anything. It installs only releases signed with the claude-nonstop release key (see [Security and privacy](#security-and-privacy)). To update right now:
 
 ```bash
 claude-nonstop update
 ```
+
+The notch and the app window are updated along with it, and checked with the same key. An update restarts the gateway and the notch; a reply that's being written at that moment is asked for again.
 
 Running the install command again also updates. It skips everything that's still set up, so it normally asks nothing.
 
@@ -354,7 +382,10 @@ Start with `claude-nonstop status`: it shows what's set up, what's in use and ho
 - **The desktop app doesn't offer the third-party option.** Quit it completely and reopen it. On macOS, check the profile is installed under **System Settings → General → Device Management**. Then run `claude-nonstop status`: the **Desktop app** line should say it's set up.
 - **The desktop app says "Gateway was unreachable".** The gateway isn't running: run `claude-nonstop service install`.
 - **Something else uses port 80 or 443.** claude-nonstop leaves it alone and serves the page on port 43117 instead; `claude-nonstop ui` opens the right address, and `http://claude-nonstop.localhost:43117` always works.
-- **Logs.** `~/.claude-nonstop/claude-nonstop.log` (which line was chosen, key switches) and `~/.claude-nonstop/gateway.log`.
+- **There's no notch.** **Settings**, Notch and widget, says why, and has a button to install it. On Windows with Smart App Control on, programs without a publisher's certificate are blocked, and these don't have one yet; claude-nonstop goes on without them.
+- **The notch says "Not running".** The gateway isn't. Press **Start** in its panel, or run `claude-nonstop service install`.
+- **"No internet. Waiting to reconnect."** Your requests are waiting and go out by themselves.
+- **Logs.** `~/.claude-nonstop/claude-nonstop.log` (which line was chosen, key switches), `gateway.log`, `notch.log` and `app.log` beside it.
 
 ## Uninstall
 
@@ -363,7 +394,7 @@ claude-nonstop uninstall          # keeps your saved keys and accounts
 claude-nonstop uninstall --purge  # also deletes them
 ```
 
-This stops the gateway, removes the `claude` shortcut, the short address, the trusted certificate and the desktop app settings (on macOS, remove the profile in **System Settings → General → Device Management**), and tells you about anything it couldn't undo. Installed with npm? Finish with `npm uninstall -g @umer-jahangier/claude-nonstop`.
+This stops the gateway, closes and deletes the notch, the widget and the app window, removes the `claude` shortcut, the short address, the trusted certificate and the desktop app settings (on macOS, remove the profile in **System Settings → General → Device Management**), and tells you about anything it couldn't undo. Installed with npm? Finish with `npm uninstall -g @umer-jahangier/claude-nonstop`.
 
 ## FAQ
 
@@ -465,6 +496,7 @@ curl -fsSL https://raw.githubusercontent.com/umer-jahangier/claude-nonstop/main/
 | `--no-hosts` | Skip the short address (and with it, HTTPS) |
 | `--no-desktop` | Don't set up the Claude desktop app |
 | `--no-system` | Skip everything that needs administrator rights |
+| `--no-native` | Don't install the notch, the widget and the app window |
 
 **Other environment variables:** `CLAUDE_NONSTOP_HOME` moves the data folder (default `~/.claude-nonstop`); `CLAUDE_NONSTOP_PORT` changes the gateway port (default `43117`).
 
@@ -472,8 +504,14 @@ curl -fsSL https://raw.githubusercontent.com/umer-jahangier/claude-nonstop/main/
 
 ## Development
 
-Releases are published with `node scripts/release.js <version> --notes "..."`: it tags the commit, builds the tarball with `git archive`, signs it with the release key in `~/.config/claude-nonstop/`, and attaches both to the GitHub release. A release made any other way is refused by installed copies.
+Releases are published with `node scripts/release.js <version> --notes "..."`, once CI has passed for that commit: it takes the notch and the app window CI built, builds the tarball with `git archive`, signs all of them with the release key in `~/.config/claude-nonstop/`, tags the commit and attaches everything to the GitHub release. `--check` does it all without publishing. A release made any other way is refused by installed copies.
 
+The notch, the widget and the app window are in [`native/`](native), in Rust. Their specs are in [`native/spec`](native/spec). `cargo test --workspace` in that folder runs their tests; `cargo build --release` builds them. To try a checkout with your own accounts, and to go back:
+
+```bash
+node scripts/try-local.js on     # uses this folder's version; the installed one is kept
+node scripts/try-local.js off    # the installed one again
+```
 
 ```bash
 git clone https://github.com/umer-jahangier/claude-nonstop

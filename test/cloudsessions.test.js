@@ -102,6 +102,14 @@ after(() => server.close());
 const account = () => config.load().accounts[0];
 const readLines = (file) => fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
+test('what is only in the cloud can be listed without bringing anything', async () => {
+  const list = await cloud.waiting(account());
+  assert.deepEqual(list.map((c) => c.id).sort(), ['cse_empty', 'cse_known', 'cse_local', 'cse_remote']);
+  const erp = list.find((c) => c.id === 'cse_remote');
+  assert.deepEqual([erp.title, erp.repo, erp.again], ['ERP build', 'remote', false]);
+  assert.equal(fs.existsSync(cloud.STATE()), false, 'and nothing was written');
+});
+
 test("an account's cloud sessions become Claude Code transcripts, code included", async () => {
   const results = Object.fromEntries((await cloud.importAccount(account())).map((r) => [r.id, r]));
   assert.equal(results.cse_known.outcome, 'already here');
@@ -209,7 +217,8 @@ test('paths from any computer stay inside the import folder', () => {
   assert.equal(cloud.recoveredPath('/etc/../../passwd'), path.join('etc', 'passwd'));
 });
 
-test("a ChatGPT account's Codex task on the same repository joins that project, merged into its handoff", async () => {
+// The stand-in for `codex` is a shell script, which Windows can't start.
+test("a ChatGPT account's Codex task on the same repository joins that project, merged into its handoff", { skip: process.platform === 'win32' }, async () => {
   const { signInFakeChatgpt } = require('./helpers');
   const bin = path.join(root, 'fakebin');
   fs.mkdirSync(bin, { recursive: true });

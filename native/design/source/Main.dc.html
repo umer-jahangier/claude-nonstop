@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lines</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0;background:#120a07}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FF9A4D}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #FF9A4D;outline-offset:2px}
+.scene{background:#120a07 url(/_blob/eab65bf03ef862eb3dd835a45a028bf4) center/cover;font-variant-numeric:tabular-nums}
+.win{background:rgba(7,5,4,.7);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border:1px solid rgba(255,255,255,.2);box-shadow:0 44px 100px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.28)}
+.card{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.16)}
+.btn{min-height:40px;padding:0 16px;border-radius:10px;background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);font-weight:620;white-space:nowrap}.btn:hover{background:rgba(255,255,255,.18)}
+.btn.hot{background:#FF7A1A;color:#000;box-shadow:none}.btn.hot:hover{background:#FF9A4D}.btn.small{min-height:34px;padding:0 10px;font-size:13px}
+.seg{display:flex;padding:3px;gap:2px;border-radius:11px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.seg>*{display:flex;align-items:center;min-height:34px;padding:0 14px;border-radius:8px;font-weight:600;color:#D8D0C9}.seg .on{background:rgba(255,255,255,.2);color:#FFF;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.track{height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}.track.thin{height:4px}.fill{height:100%;border-radius:3px;background:#FF7A1A}.fill.plain{background:#E9E2DB}
+.sw{width:40px;height:23px;box-sizing:border-box;padding:3px;border-radius:12px;background:rgba(255,255,255,.18);display:flex}.sw>span{width:17px;height:17px;border-radius:50%;background:#FFF;transition:margin .16s}.sw[data-on="true"]{background:#FF7A1A}.sw[data-on="true"]>span{margin-left:17px}
+.port{width:11px;height:30px;box-sizing:border-box;border-radius:6px;background:#060404;box-shadow:inset 0 2px 4px #000,0 0 0 2px #3A332F,0 0 0 3px rgba(255,255,255,.3)}.port[data-magnet="1"]{box-shadow:inset 0 2px 4px #000,0 0 0 2px #FF7A1A,0 0 0 7px rgba(255,122,26,.35)}
+.row:hover{background:rgba(255,255,255,.05)}
+.plug{position:absolute;left:0;top:0;z-index:6;width:42px;height:22px;margin:-11px 0 0 -42px;transform-origin:100% 50%;cursor:grab;touch-action:none}.plug::before{content:"";position:absolute;inset:-12px -8px}.plug .pin{opacity:0;transition:opacity .12s}.plug[data-lift="1"]{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.5))}.plug[data-free="1"] .pin{opacity:1}
+.tag{position:absolute;left:0;top:0;padding:3px 9px;border-radius:99px;background:rgba(20,14,11,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font-size:12px;font-weight:620;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.sw>span,.tag,.plug .pin{transition:none}}
+</style>
+</helmet>
+<div class="scene" style="min-height: 100vh; box-sizing: border-box; padding: 42px 60px; display: grid; align-items: center; justify-items: center; color: #FFFFFF; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.4">
+<div ref="{{ setWin }}" class="win" style="position: relative; width: 100%; max-width: 1240px; min-height: 796px; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-height: 58px; padding: 0 6px 0 24px">
+<div style="flex: 1 1 200px; display: flex; align-items: center; gap: 10px"><svg width="28" height="17" viewBox="0 0 26 16" fill="none" stroke="#FF7A1A" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M13 8C10.500 4.500 9 2.500 6.500 2.500a5.500 5.500 0 0 0 0 11C9 13.500 10.500 11.500 13 8s4-5.500 6.500-5.500a5.500 5.500 0 0 1 0 11C17 13.500 15.500 11.500 13 8Z"></path></svg><span style="font-size: 15px; font-weight: 660; font-stretch: 108%">claude-nonstop</span></div>
+<nav aria-label="Sections" class="seg"><a href="Main.dc.html" class="on" aria-current="page">Lines</a><a href="Sessions.dc.html">Sessions</a><a href="Apps.dc.html">Apps</a><a href="Settings.dc.html">Settings</a></nav>
+<div style="flex: 1 1 200px; display: flex; align-items: center; justify-content: flex-end">
+<button aria-label="Minimize" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" aria-hidden="true"><path d="M1 6h10"></path></svg></button>
+<button aria-label="Maximize" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" fill="none" aria-hidden="true"><path d="M1.500 1.500h9v9h-9z"></path></svg></button>
+<button aria-label="Close" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11"></path></svg></button>
+</div>
+</header>
+<main style="position: relative; flex: 1; display: flex; flex-wrap: wrap; gap: 20px; padding: 6px 20px 20px 84px">
+
+<div style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<section aria-label="Running on" class="card" style="position: relative; border-radius: 18px; display: flex; flex-wrap: wrap; min-height: 304px">
+<span ref="{{ setBoot }}" aria-hidden="true" style="position: absolute; left: -22px; top: 52px; width: 22px; height: 16px"><svg width="22" height="16" viewBox="0 0 22 16" style="display: block"><rect x="0" y="4" width="4" height="8" rx="2" fill="#2E2926"></rect><rect x="5" y="2.500" width="4" height="11" rx="2" fill="#38322E"></rect><rect x="10" y="1" width="12" height="14" rx="3" fill="#4A433E"></rect><rect x="11" y="2" width="11" height="3" rx="1.500" fill="#8A8078"></rect></svg></span>
+<div style="flex: 1 1 340px; min-width: 0; box-sizing: border-box; padding: 24px 0 20px 28px; display: flex; flex-direction: column">
+<span style="color: #D8D0C9; font-size: 16px">Running on</span>
+<h1 style="margin: 2px 0 0; font-size: 40px; line-height: 1.08; font-weight: 680; font-stretch: 114%; letter-spacing: -0.02em">{{ cur.name }}</h1>
+<p style="margin: 6px 0 0; color: #D8D0C9; min-height: 40px; max-width: 350px">{{ cur.pace }}</p>
+<sc-if value="{{ cur.meters }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 14px; max-width: 350px">
+<div style="display: flex; flex-direction: column; gap: 7px"><div style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 23px; font-weight: 660">{{ cur.sText }}</span><span style="color: #D8D0C9">session left</span></div><div class="track"><div class="fill" style="width: {{ cur.sText }}"></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 7px"><div style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 23px; font-weight: 660">{{ cur.wText }}</span><span style="color: #D8D0C9">week left</span></div><div class="track"><div class="fill" style="width: {{ cur.wText }}"></div></div></div>
+</div>
+</sc-if>
+<div style="margin-top: auto; padding-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px">
+<div class="seg"><button aria-pressed="{{ isAuto }}" onClick="{{ setAuto }}" class="{{ autoCls }}">Automatic</button><button aria-pressed="{{ isMine }}" onClick="{{ setMine }}" class="{{ mineCls }}">My pick</button></div>
+<span style="color: #D8D0C9">Next: <strong style="color: #FFFFFF; font-weight: 640">{{ nextName }}</strong></span>
+</div>
+</div>
+<div ref="{{ setArt }}" style="position: relative; flex: 1 1 380px; min-height: 302px; overflow: hidden; border-radius: 0 17px 17px 0">
+<canvas ref="{{ setCanvas }}" role="img" aria-label="{{ artLabel }}" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y"></canvas>
+<span ref="{{ setYou }}" class="tag">This computer</span>
+<span ref="{{ setThem }}" class="tag">Anthropic</span>
+<svg ref="{{ setDial }}" viewBox="-100 -100 200 200" aria-hidden="true" style="position: absolute; left: 82px; top: 8px; width: 286px; height: 286px; overflow: visible; pointer-events: none; opacity: 0; font-family: Archivo, Arial, sans-serif">
+<path d="{{ clock.hand }}" stroke="#FFFFFF" stroke-width="2.200" stroke-linecap="round"></path>
+<sc-for list="{{ clock.flags }}" as="f" hint-placeholder-count="3"><path d="{{ f.d }}" stroke="#FFFFFF" stroke-width="1.800"></path><text x="{{ f.x }}" y="{{ f.y }}" fill="#FFFFFF" font-size="9.500" font-weight="600" text-anchor="{{ f.a }}">{{ f.t }}</text></sc-for>
+<text x="0" y="4" fill="#FFFFFF" font-size="27" font-weight="680" text-anchor="middle">{{ clock.left }}</text>
+<text x="0" y="19" fill="#D8D0C9" font-size="9.500" text-anchor="middle">{{ clock.who }}</text>
+</svg>
+<div class="seg" style="position: absolute; right: 14px; top: 14px"><button aria-pressed="{{ showGlobe }}" onClick="{{ toGlobe }}" class="{{ globeCls }}" style="min-height: 30px; padding: 0 11px; font-size: 13px">Globe</button><button aria-pressed="{{ showClock }}" onClick="{{ toClock }}" class="{{ clockCls }}" style="min-height: 30px; padding: 0 11px; font-size: 13px">Timer</button></div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 40px">
+<h2 style="margin: 0; padding-left: 2px; font-size: 20px; font-weight: 660; font-stretch: 108%">Your lines</h2>
+<p aria-live="polite" style="margin: 0; flex: 1 1 240px; color: #D8D0C9; padding-left: 8px">{{ hint }}</p>
+<button class="btn">Add API key</button>
+<button class="btn hot">Add account</button>
+</div>
+
+<section aria-label="Your lines" class="card" style="border-radius: 18px">
+<sc-for list="{{ lines }}" as="line" hint-placeholder-count="5">
+<div class="row" style="position: relative; display: grid; grid-template-columns: minmax(130px, 1.350fr) minmax(104px, 1fr) minmax(104px, 1fr) 108px 46px 34px 30px; column-gap: 12px; align-items: center; min-height: 61px; padding: 0 12px 0 28px; border-top: {{ line.sep }}; background: {{ line.bg }}; border-radius: {{ line.rad }}">
+<button ref="{{ line.ref }}" aria-label="{{ line.useLabel }}" onClick="{{ line.use }}" style="position: absolute; left: -20px; top: 8px; width: 40px; height: 44px; display: grid; place-items: center"><span class="port" data-hot="{{ line.act }}"></span></button>
+<div style="min-width: 0; opacity: {{ line.dim }}"><div style="font-size: 15px; font-weight: 640">{{ line.name }}</div><div style="color: #D8D0C9; font-size: 13px">{{ line.service }}</div></div>
+<sc-if value="{{ line.meters }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 5px; opacity: {{ line.dim }}"><div style="display: flex; justify-content: space-between; gap: 4px"><span style="font-weight: 640">{{ line.sText }}</span><span style="color: #D8D0C9; font-size: 13px">{{ line.sr }}</span></div><div class="track thin"><div class="{{ line.fill }}" style="width: {{ line.sText }}"></div></div></div>
+</sc-if>
+<sc-if value="{{ line.meters }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 5px; opacity: {{ line.dim }}"><div style="display: flex; justify-content: space-between; gap: 4px"><span style="font-weight: 640">{{ line.wText }}</span><span style="color: #D8D0C9; font-size: 13px">{{ line.wr }}</span></div><div class="track thin"><div class="{{ line.fill }}" style="width: {{ line.wText }}"></div></div></div>
+</sc-if>
+<sc-if value="{{ line.plain }}" hint-placeholder-val="{{ false }}"><span style="color: #D8D0C9">{{ line.p1 }}</span></sc-if>
+<sc-if value="{{ line.plain }}" hint-placeholder-val="{{ false }}"><span style="color: #D8D0C9">{{ line.p2 }}</span></sc-if>
+<div>
+<sc-if value="{{ line.fix }}" hint-placeholder-val="{{ false }}"><button class="btn small" onClick="{{ line.signIn }}">Sign in again</button></sc-if>
+<sc-if value="{{ line.noFix }}" hint-placeholder-val="{{ true }}"><span style="font-weight: 620; color: {{ line.sc }}">{{ line.status }}</span></sc-if>
+</div>
+<button role="switch" aria-checked="{{ line.on }}" aria-label="{{ line.switchLabel }}" onClick="{{ line.toggle }}" style="width: 46px; height: 44px; display: grid; place-items: center"><span class="sw" data-on="{{ line.on }}"><span></span></span></button>
+<button aria-label="{{ line.moreLabel }}" style="width: 34px; height: 44px; display: grid; place-items: center"><svg width="16" height="4" viewBox="0 0 16 4" fill="#D8D0C9" aria-hidden="true"><circle cx="2" cy="2" r="1.700"></circle><circle cx="8" cy="2" r="1.700"></circle><circle cx="14" cy="2" r="1.700"></circle></svg></button>
+<button aria-label="{{ line.dragLabel }}" style="width: 30px; height: 44px; display: grid; place-items: center; cursor: grab"><svg width="14" height="10" viewBox="0 0 14 10" stroke="#D8D0C9" stroke-width="1.600" aria-hidden="true"><path d="M0 1h14M0 5h14M0 9h14"></path></svg></button>
+</div>
+</sc-for>
+</section>
+</div>
+
+<aside style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<section class="card" style="flex: 1; border-radius: 18px; padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><h2 style="margin: 0; font-size: 17px; font-weight: 660">Activity</h2><span style="color: #D8D0C9">1,191 today</span></div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{ log }}" as="a" hint-placeholder-count="8"><li style="display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.1)"><span>{{ a.t }}</span><span style="color: #D8D0C9; white-space: nowrap">{{ a.w }}</span></li></sc-for>
+</ol>
+<button style="margin-top: auto; align-self: flex-start; min-height: 40px; color: #FF9A4D; font-weight: 620">Show all 40</button>
+</section>
+<section class="card" style="border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0 0 8px; font-size: 17px; font-weight: 660">Usage comes back</h2>
+<div style="display: flex; justify-content: space-between; padding: 5px 0"><span>Main account</span><span style="color: #D8D0C9">3:50 PM</span></div>
+<div style="display: flex; justify-content: space-between; padding: 5px 0"><span>Studio</span><span style="color: #D8D0C9">4:20 PM</span></div>
+<div style="display: flex; justify-content: space-between; padding: 5px 0"><span>Work</span><span style="color: #D8D0C9">7:00 PM</span></div>
+</section>
+</aside>
+</main>
+
+<svg aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path ref="{{ strand.a }}" transform="translate(2 4)" stroke="rgba(0,0,0,.38)" stroke-width="10"></path>
+<path ref="{{ strand.b }}" stroke="#050404" stroke-width="9"></path>
+<path ref="{{ strand.c }}" stroke="#2B2623" stroke-width="7"></path>
+<path ref="{{ strand.d }}" stroke="#4B433D" stroke-width="7" stroke-dasharray="1.500 3" stroke-linecap="butt"></path>
+<path ref="{{ strand.e }}" transform="translate(-1.600 -1.600)" stroke="rgba(255,255,255,.34)" stroke-width="1.300"></path>
+<path ref="{{ strand.f }}" pathLength="1000" stroke="#FF7A1A" stroke-width="7" stroke-dasharray="46 4000" opacity="0" style="filter: drop-shadow(0 0 7px #FF7A1A)"></path>
+</svg>
+<button ref="{{ setPlug }}" class="plug" aria-label="Cable plug. Drag it onto any line to use that line" onPointerDown="{{ plugDown }}" onPointerMove="{{ plugMove }}" onPointerUp="{{ plugUp }}" onPointerCancel="{{ plugUp }}"><svg width="54" height="22" viewBox="0 0 54 22" style="display: block; overflow: visible" aria-hidden="true">
+<defs><linearGradient id="pm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A8F86"></stop><stop offset=".18" stop-color="#5C534C"></stop><stop offset=".6" stop-color="#2C2724"></stop><stop offset="1" stop-color="#15110F"></stop></linearGradient><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3B0"></stop><stop offset=".45" stop-color="#E0A04A"></stop><stop offset="1" stop-color="#7A4A16"></stop></linearGradient></defs>
+<g class="pin"><rect x="42" y="7.500" width="11" height="7" rx="1.500" fill="url(#pg)"></rect><rect x="48" y="7.500" width="1.500" height="7" fill="#3A240C"></rect></g>
+<rect x="0" y="6.500" width="4" height="9" rx="2" fill="#2E2926"></rect><rect x="5" y="5" width="4" height="12" rx="2" fill="#38322E"></rect><rect x="10" y="3.500" width="4" height="15" rx="2" fill="#443D38"></rect>
+<rect x="14" y="1" width="28" height="20" rx="5" fill="url(#pm)" stroke="#0A0807"></rect><rect x="17" y="2.500" width="22" height="2" rx="1" fill="rgba(255,255,255,.4)"></rect>
+<rect x="19" y="1.500" width="4" height="19" fill="#FF7A1A"></rect><circle ref="{{ setLed }}" cx="32.500" cy="11.500" r="2.600" fill="#FF9A4D"></circle>
+</svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"centerpiece":{"editor":"enum","options":["globe","clock"],"default":"globe"},"$preview":{"width":1360,"height":880}}'>
+const LAND='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADf//8AAf///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////D//////n/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/gf/x////////wAAAAAbgAAB4AAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAf//8A///////+AAAAB/ngAAAAAAAAAAH8AAAAAAAAAAAAAAAAAAAAAAAAcH3Hv/5////////8AAAAA/gAAAAAAAAAAAAD4AAAAAAAAAAAAAAAAAAAAAAcIAAQP/AH///////+AAAAAPCAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAADwDAc+f+AP///////4AAAAAAAAAAAAAB4AAAAB/8AAAAAAAAAAAAAAAAAAAAAH9wc374AAAf/////8AAAAAAAAAAAAH4AAAA////AAAB/gAAAAAAAAAAAAAAAAwAAA/QAAAH/////8AAAAAAAAAAAAOAAAAP///wAAAAAAAAAAAAAAAAAAAAP8AYe+c3AAAD/////4AAAAAAAAAAAA4AAAH////++HgAOAAAAAAAAAAAAAAAfv+4+w/4gAAB/////wAAAAAAAAAAADwAHgH///////4AfgAAAAAgAAAAAAAAPf/4O4//9AAB/////wAAAAAAAAAAADwAPb////////4m//gAAAAAAAf+AAAAAA/+A8f//4AB////8gAAAAAAA/gAAAAAfv/////////////8AAAAAB///+H//H/+PeDwf+AA3////AAAAAAA//4AAAA8fv///////////////P8gAf////////A4CPz4H8AAP///wAAAAAAD///wADH/n3/////////////////8AD////////////34Z/wA///4AAAAAAAP///+M////n/////////////////+4E/////////////gD/8Af//gAAAAAAAf//5+P////f/////////////////fw/////////////6AD8YAf/wAAf8AAAA/8f+D///////////////////////AgEf///////////zw7/AAP/gAAP4AAAB/4/+f//////////////////////8AMAf//////////+DIA/gAH/gAAAAAAAH/z/////////////////////////+AAH///////////8AwgOAAD+AAAAAAAA//H/////////////////////////6AAP///////////wAA/AAAB+AAAAAAAB/+H//////////////////////nP+AAAH//z////////wAA/wAAAOAAAAAAAB//D/////////////////////+A/4AAAA/zAD///////gAA/4wAAAAAAAAAAB//Ab///////////////////+eDgAAAAABwAA///////4AA/94AAAAAAAAAYA5+A///////////////////4AAHAAAAAADcAAD//////4AAf/8AAAAAAAAA8AC+C///////////////////wAAfgAAAAAMAAAA///////wAf/8AAAAAAAAA4AO8H///////////////////AAA/gAAAABgAAAA///////8A///AAAAAAAAA8ANwH//////////////////8AAB/AAAAAEAAAAAf///////z///4AAAAAAAHOAEDv//////////////////+AAA+AAAAAAAAAABH///////x///8AAAAAAAHHAf/////////////////////6AA8AAAAAAAAAAAD///////x///8AAAAAAAGPz//////////////////////6AAwAAAAAAAAAAAD///////9///6AAAAAAAAPj//////////////////////6AAQAAAAAAAAAAAC///////////EAAAAAAAAYf//////////////////////7AAAAAAAAAAAAAABv////////+MNAAAAAAAAD///////////////////////zAAAAAAAAAAAAAAAH////////7gfgAAAAAAAf///////////////////////yAAAAAAAAAAAAAAAL/////////gCgAAAAAAAH///////////////////////iAAAAAAAAAAAAAAAP/////////pAAAAAAAAAD/////uP/x//////////////DAAAAAAAAAAAAAAAP/////////+AAAAAAAAAB//v//Gf/B/////////////+AAAAAAAAAAAAAAAAP////////8wAAAAAAAAAB//H/+AP+P/////////////8CAAAAAAAAAAAAAAAP////////wAAAAAAAAADj/jz/8AD/H/////////////4HgAAAAAAAAAAAAAAP////////gAAAAAAAAAH/4Bw/8AA/B////////////+APAAAAAAAAAAAAAAAP////////gAAAAAAAAAH/wA8f8Ph/g////////////8AAAAAAAAAAAAAAAAAP///////8AAAAAAAAAAH/gMHfJ///x///////////v4AMAAAAAAAAAAAAAAAP///////8AAAAAAAAAAH/AMCOP///h//////////+JwAMAAAAAAAAAAAAAAAH///////4AAAAAAAAAAH/AAAHH///g//////////8BwAIAAAAAAAAAAAAAAAH///////wAAAAAAAAAAH+AAYGH///w//////////+w4A4AAAAAAAAAAAAAAAD///////wAAAAAAAAAAAgf+ACBs//////////////g4D4AAAAAAAAAAAAAAAB///////wAAAAAAAAAAAj/+AAAA//////////////AYf4AAAAAAAAAAAAAAAA///////gAAAAAAAAAAB//8AAAA//////////////Ah2AAAAAAAAAAAAAAAAAP/////+AAAAAAAAAAAD//+AAAB//////////////gDwAAAAAAAAAAAAAAAAAH/////8AAAAAAAAAAAH///4GAB//////////////gDAAAAAAAAAAAAAAAAAAG/////4AAAAAAAAAAAP///8P4h//////////////wCAAAAAAAAAAAAAAAAAACf////4AAAAAAAAAAAP////v////////////////gAAAAAAAAAAAAAAAAAAABP//hgYAAAAAAAAAAAP//////3//P///////////wAAAAAAAAAAAAAAAAAAAAv//AAYAAAAAAAAAAAf//////9//H///////////wAAAAAAAAAAAAAAAAAAAB3/+AAcAAAAAAAAAAB///////4//h///////////gAAAAAAAAAAAAAAAAAAAAR/+AANAAAAAAAAAAD///////8//wH//////////AAAAAAAAAAAAAAAAAAAAAJ/+AAEAAAAAAAAAAH///////+f/0B/////////+AAAAAAAAAAAAAAAAAAAAAI/8AAAAAAAAAAAAAH///////+f/44Af///////+QAAAAAAAAAAAAAAAAAAAAAf8AAAAAAAAAAAAAP////////H//+AP///////4gAAAAAAAAAAAAAAAAAAAAAP8AAuAAAAAAAAAAP////////H///AD///v///ggAAAAAAAAAAAAAAAAAAAAAH+AABgAAAAAAAAAf////////n//+AD//4P//YAAAAAAAAAAAAAAAAAAAAAAAP+A4AYAAAAAAAAAP////////j//+AAf/4H/+AAAAAAAAAAAAAAAAgAAAAAAAH/B4ABwAAAAAAAAP////////h//8AAf/gD/8YAAAAAAAAAAAAAAAAAAAAAAAD/nwAD9AAAAAAAAP////////x//4AAf/AD/8QAAAAAAAAAAAAAAAAAAAAAAAAf/wAAAAAAAAAAAP////////4//gAAf+AD/+AAwAAAAAAAAAAAAAAAAAAAAAAH/wAAAAAAAAAAAf////////4f+AAAf8AD//AAwAAAAAAAAAAAAAAAAAAAAAAAH/AAAAAAAAAAAf////////8f8AAAPwAAP/gAwAAAAAAAAAAAAAAAAAAAAAAAD/gAAAAAAAAAAf////////+fgAAAPwAAP/gAwAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAAAf/////////eAAAAHwAAP/gAMAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAf/////////gAAAAHwAAM/gACAAAAAAAAAAAAAAAAAAAAAAAADABAAAAAAAAAP/////////gYAAADwAAEfgAJAAAAAAAAAAAAAAAAAAAAAAAADgPfOAAAAAAAH/////////34AAADwAAIOABAAAAAAAAAAAAAAAAAAAAAAAAAAyPf+AAAAAAAD//////////4AAADoAAIEACBAAAAAAAAAAAAAAAAAAAAAAAAA8///AAAAAAAB//////////wAAABIAAMAAAFAAAAAAAAAAAAAAAAAAAAAAAAAE///gAAAAAAB//////////wAAAAMAAEAAALgAAAAAAAAAAAAAAAAAAAAAAAAAf//wAAAAAAAf/////////gAAAAMAADAAMCAAAAAAAAAAAAAAAAAAAAAAAAAA////gAAAAAAP/B///////gAAAAAAADgAOAAAAAAAAAAAAAAAAAAAAAAAAAAAf///wAAAAAACAA///////AAAAAAAAxgA+AAAAAAAAAAAAAAAAAAAAAAAAAAAf///4AAAAAAAAAD/////+AAAAAAAAZgB4AAAAAAAAAAAAAAAAAAAAAAAAAAB////4AAAAAAAAAD/////8AAAAAAAAMwH8AAAAAAAAAAAAAAAAAAAAAAAAAAB////8AAAAAAAAAH/////4AAAAAAAAHQf8AIAAAAAAAAAAAAAAAAAAAAAAAAD////8AAAAAAAAAH/////gAAAAAAAAHgf88IAAAAAAAAAAAAAAAAAAAAAAAAD////+AAAAAAAAAH/////AAAAAAAAADwf8AAgAAAAAAAAAAAAAAAAAAAAAAAH/////4AAAAAAAAH/////AAAAAAAAABwP5wBwAAAAAAAAAAAAAAAAAAAAAAAH/////6AAAAAAAAD////+AAAAAAAAAB8P5wATwAAAAAAAAAAAAAAAAAAAAAAD//////4AAAAAAAB////8AAAAAAAAAA8AxQif+AAAAAAAAAAAAAAAAAAAAAAH//////8AAAAAAAB////4AAAAAAAAAAcAAIAD/gAAAAAAAAAAAAAAAAAAAAAH///////gAAAAAAA////4AAAAAAAAAAMAAIAI/ywAAAAAAAAAAAAAAAAAAAAH///////gAAAAAAA////4AAAAAAAAAADgAAAI/8BAAAAAAAAAAAAAAAAAAAAD///////gAAAAAAAf///4AAAAAAAAAAB+AAAA/4AIAAAAAAAAAAAAAAAAAAAB///////gAAAAAAAf///4AAAAAAAAAAAAmogAOMAAAAAAAAAAAAAAAAAAAAAB///////AAAAAAAAf///8AAAAAAAAAAAABCAAAGADAAAAAAAAAAAAAAAAAAAA///////AAAAAAAAf///8AAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAf/////+AAAAAAAAP///8AAAAAAAAAAAAAAAgCAAAAAAAAAAAAAAAAAAAAAAAf/////8AAAAAAAAf///+AQAAAAAAAAAAAAB+CAAAAAAAAAAAAAAAAAAAAAAAP/////4AAAAAAAAf///+AQAAAAAAAAAAAAD8DAAAAAAAAAAAAAAAAAAAAAAAP/////4AAAAAAAA////+AwAAAAAAAAAAAA38DgAAAAAAAAAAAAAAAAAAAAAAH/////4AAAAAAAA////8BwAAAAAAAAAAAD/8DgAAAAAAAAAAAAAAAAAAAAAAB/////4AAAAAAAA////8PwAAAAAAAAAAAD//HwAABABAAAAAAAAAAAAAAAAAAf////4AAAAAAAA////wPgAAAAAAAAAAAP//3wAAAACAAAAAAAAAAAAAAAAAAP////wAAAAAAAA////APgAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAP////wAAAAAAAAf//+APgAAAAAAAAAAAf///4AAAAAAAAAAAAAAAAAAAAAAAP////wAAAAAAAAf//+APgAAAAAAAAAAD////+AAIAAAAAAAAAAAAAAAAAAAAP////gAAAAAAAAP//+AfAAAAAAAAAAAf////+AAEAAAAAAAAAAAAAAAAAAAAP////AAAAAAAAAP///AfAAAAAAAAAAA//////AAAAAAAAAAAAAAAAAAAAAAAP///4AAAAAAAAAP//+APAAAAAAAAAAA//////gAAAAAAAAAAAAAAAAAAAAAAf///gAAAAAAAAAH//+AOAAAAAAAAAAB//////wAAAAAAAAAAAAAAAAAAAAAAf///AAAAAAAAAAH//4AEAAAAAAAAAAA//////4AAAAAAAAAAAAAAAAAAAAAAf//+AAAAAAAAAAH//4AAAAAAAAAAAAB//////4AAAAAAAAAAAAAAAAAAAAAAf//+AAAAAAAAAAH//4AAAAAAAAAAAAA//////4AAAAAAAAAAAAAAAAAAAAAAf//+AAAAAAAAAAD//wAAAAAAAAAAAAAf/////8AAAAAAAAAAAAAAAAAAAAAAf//8AAAAAAAAAAB//gAAAAAAAAAAAAAf/////4AAAAAAAAAAAAAAAAAAAAAA///8AAAAAAAAAAB//gAAAAAAAAAAAAAf/////4AAAAAAAAAAAAAAAAAAAAAA///4AAAAAAAAAAA//AAAAAAAAAAAAAAP/////4AAAAAAAAAAAAAAAAAAAAAAf//wAAAAAAAAAAA/+AAAAAAAAAAAAAAP/AP//wAAAAAAAAAAAAAAAAAAAAAA///gAAAAAAAAAAA/4AAAAAAAAAAAAAAf8AG//gAAAAAAAAAAAAAAAAAAAAAA//3AAAAAAAAAAAAYAAAAAAAAAAAAAAAOAAF//gAAAAAAAAAAAAAAAAAAAAAB//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//AAABAAAAAAAAAAAAAAAAAAB//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/AAAAgAAAAAAAAAAAAAAAAAD//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/AAAAQAAAAAAAAAAAAAAAAAB//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABYAAAAcAAAAAAAAAAAAAAAAAB/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAD/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAD/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAADQAAAAAAAAAAAAAAAAAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAHAAAAAAAAAAAAAAAAAAB/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAOAAAAAAAAAAAAAAAAAAD/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAAAAH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAH4AAAAAAB4HgAD8AAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAAAAAA//AAAD//////////wAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAAAAAf///4Af///////////AAAAAAAAAAAAAAAAAAAAAAAz4AAAAAAAAAAAAAAAPz////8B/////////////wAAAAAAAAAAAAAAAAAAAAA78AAAAAAAAAAA8/8///////wf/////////////+AAAAAAAAAAAAAAAAAAAAH9+AAAAAAAAZ////////////w////////////////4AAAAAAAAAAAAAAAAAAAB+AAAAAAAB//////////////////////////////4AAAAAAAAABmAAB8f+HB/+AAAAAAAP//////////////////////////////gAAAAAAAAP/c/oAf/////4AAAAAAAP/////////////////////////////8AAAAAAAD/////////////gAAAAAAB//////////////////////////////wAAAAAAAD////////////wAAAAAAP///////////////////////////////wAAAAAD/////////////4AAAAAAD////////////////////////////////wAAAADh/////////////AAAAB8A/////////////////////////////////+AAAAA4Af///////////gAAAH+AA///////////////////////////////+AAAAAAAAH///////////+A/A/wAA///////////////////////////////8AAAAAAAf//////////////gAAAf////////////////////////////////+AAAAAAAH///////////////h////////////////////////////////////wAAAAAAP/////////////////////////////////////////////////////gA+/gAAH/////////////////////////////////////////////////////8/////v//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////';
+const PLACES={'America/Los_Angeles':[34.05,-118.24],'America/Vancouver':[49.28,-123.12],'America/Denver':[39.74,-104.99],'America/Phoenix':[33.45,-112.07],'America/Chicago':[41.88,-87.63],'America/Mexico_City':[19.43,-99.13],'America/New_York':[40.71,-74.01],'America/Toronto':[43.65,-79.38],'America/Halifax':[44.65,-63.57],'America/Bogota':[4.71,-74.07],'America/Lima':[-12.05,-77.04],'America/Santiago':[-33.45,-70.67],'America/Sao_Paulo':[-23.55,-46.63],'America/Argentina/Buenos_Aires':[-34.6,-58.38],'America/Caracas':[10.48,-66.9],'America/Anchorage':[61.22,-149.9],'Pacific/Honolulu':[21.31,-157.86],'Atlantic/Reykjavik':[64.15,-21.94],'Europe/London':[51.51,-0.13],'Europe/Dublin':[53.35,-6.26],'Europe/Lisbon':[38.72,-9.14],'Europe/Madrid':[40.42,-3.7],'Europe/Paris':[48.86,2.35],'Europe/Brussels':[50.85,4.35],'Europe/Amsterdam':[52.37,4.9],'Europe/Berlin':[52.52,13.4],'Europe/Zurich':[47.38,8.54],'Europe/Rome':[41.9,12.5],'Europe/Vienna':[48.21,16.37],'Europe/Prague':[50.08,14.44],'Europe/Warsaw':[52.23,21.01],'Europe/Stockholm':[59.33,18.07],'Europe/Oslo':[59.91,10.75],'Europe/Copenhagen':[55.68,12.57],'Europe/Helsinki':[60.17,24.94],'Europe/Athens':[37.98,23.73],'Europe/Bucharest':[44.43,26.1],'Europe/Kiev':[50.45,30.52],'Europe/Kyiv':[50.45,30.52],'Europe/Istanbul':[41.01,28.98],'Europe/Moscow':[55.76,37.62],'Africa/Casablanca':[33.57,-7.59],'Africa/Lagos':[6.52,3.38],'Africa/Cairo':[30.04,31.24],'Africa/Nairobi':[-1.29,36.82],'Africa/Johannesburg':[-26.2,28.05],'Asia/Jerusalem':[31.77,35.21],'Asia/Riyadh':[24.71,46.68],'Asia/Dubai':[25.2,55.27],'Asia/Tehran':[35.69,51.39],'Asia/Karachi':[24.86,67.01],'Asia/Tashkent':[41.3,69.24],'Asia/Kolkata':[22.57,88.36],'Asia/Calcutta':[22.57,88.36],'Asia/Kathmandu':[27.72,85.32],'Asia/Dhaka':[23.81,90.41],'Asia/Bangkok':[13.76,100.5],'Asia/Jakarta':[-6.21,106.85],'Asia/Ho_Chi_Minh':[10.82,106.63],'Asia/Singapore':[1.35,103.82],'Asia/Kuala_Lumpur':[3.14,101.69],'Asia/Manila':[14.6,120.98],'Asia/Hong_Kong':[22.32,114.17],'Asia/Shanghai':[31.23,121.47],'Asia/Taipei':[25.03,121.57],'Asia/Seoul':[37.57,126.98],'Asia/Tokyo':[35.68,139.69],'Australia/Perth':[-31.95,115.86],'Australia/Adelaide':[-34.93,138.6],'Australia/Brisbane':[-27.47,153.03],'Australia/Sydney':[-33.87,151.21],'Australia/Melbourne':[-37.81,144.96],'Pacific/Auckland':[-36.85,174.76],};
+function makeGlobe(o){
+const RAD=Math.PI/180,vec=(la,lo)=>[Math.cos(la*RAD)*Math.sin(lo*RAD),Math.sin(la*RAD),Math.cos(la*RAD)*Math.cos(lo*RAD)],ll=p=>[Math.asin(Math.max(-1,Math.min(1,p[1])))/RAD,Math.atan2(p[0],p[2])/RAD];
+const bits=Uint8Array.from(atob(LAND),c=>c.charCodeAt(0)),isLand=(la,lo)=>{const i=Math.min(179,Math.max(0,Math.floor(90-la)))*360+((Math.floor(lo+180)%360)+360)%360;return(bits[i>>3]>>(7-(i&7)))&1};
+const land=[],C=26000,gold=Math.PI*(3-Math.sqrt(5));for(let i=0;i<C;i++){const y=1-2*(i+.5)/C,r=Math.sqrt(1-y*y),p=[Math.cos(i*gold)*r,y,Math.sin(i*gold)*r],q=ll(p);if(isLand(q[0],q[1]))land.push(p[0],p[1],p[2])}
+const N=land.length/3,ext=new Float32Array(N*4),A0=(2+37/60)*30*RAD;let A1=A0+(o.mins||73)/2*RAD;
+const lay=()=>{for(let i=0;i<N;i++){const h=n=>{const v=Math.sin((i+1)*n)*43758.5453;return v-Math.floor(v)},hot=h(12.9898)<.36,tk=!hot&&h(4.1414)<.3;let a=hot?A0+(A1-A0)*h(78.233):h(39.425)*2*Math.PI,r=.8+.14*Math.sqrt(h(93.989));if(tk){a=Math.round(h(39.425)*12)*30*RAD+(h(7.13)-.5)*.02;r=.66+.09*h(5.77)}ext.set([Math.sin(a)*r,Math.cos(a)*r,h(27.17),hot?1:tk?.5:0],i*4)}};lay();
+let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+const you=vec(...(PLACES[tz]&&tz!=='America/Los_Angeles'?PLACES[tz]:[50.1,8.7])),them=vec(37.78,-122.4),span=Math.acos(Math.max(-1,Math.min(1,you[0]*them[0]+you[1]*them[1]+you[2]*them[2])));
+const arc=t=>{let p=you;if(span>1e-4){const a=Math.sin((1-t)*span)/Math.sin(span),b=Math.sin(t*span)/Math.sin(span);p=[0,1,2].map(i=>you[i]*a+them[i]*b)}const l=1+Math.min(.3,.06+span*.14)*Math.sin(Math.PI*t);return p.map(v=>v*l)};
+const m0=ll(arc(.5)),home={yaw:-m0[1]*RAD,pitch:m0[0]*.75*RAD};
+const col=h=>h.map(v=>v/255),K={body:col([24,14,9]),rim:col([255,132,44]),dot:col([255,240,224]),back:col([190,96,36]),arc:col([255,140,50])};
+let W=1,H=1,dpr=1,R=1,cx=0,cy=0,view={yaw:home.yaw+(o.reduced.matches?0:.9),pitch:home.pitch,vy:0,vp:0},hov={x:0,y:0,tx:0,ty:0},drag=null,rel=-1e9,com=[],running=false,last=0,raf=0,t0=performance.now(),mo=o.clock?1:0,want=mo;
+const mat=()=>{const c=Math.cos(view.yaw),s=Math.sin(view.yaw),a=Math.cos(view.pitch),b=Math.sin(view.pitch);return[c,b*s,-a*s,0,a,b,s,-b*c,a*c]},ap=(m,p)=>[m[0]*p[0]+m[3]*p[1]+m[6]*p[2],m[1]*p[0]+m[4]*p[1]+m[7]*p[2],m[2]*p[0]+m[5]*p[1]+m[8]*p[2]];
+const band=(v,a,b)=>v<a?a-(a-v)*.35:v>b?b+(v-b)*.35:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const gl=o.canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true,preserveDrawingBuffer:true});let D,B,dp,bp,lb,qb,sb,eb,g2=null;
+if(gl){const mk=(v,f)=>{const p=gl.createProgram();[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].forEach(([t,s])=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h)});gl.linkProgram(p);return p};
+dp=mk(`attribute vec3 aPos;attribute vec4 aExt;attribute float aSize;attribute float aAlpha;uniform mat3 uRot;uniform float uMorph;uniform vec2 uScale;uniform vec2 uCenter;uniform float uPx;uniform mediump float uMode;varying float vA;varying float vZ;varying float vM;varying float vH;
+void main(){vec3 p=uRot*aPos;vZ=p.z;vM=0.0;vH=aExt.w;float vis=uMode<0.5?(p.z>0.0?smoothstep(-0.02,0.3,p.z):0.3*smoothstep(0.0,0.7,-p.z)):max(step(0.0,p.z),step(1.0,length(p.xy)));if(uMode<0.5&&uMorph>0.0){float m=clamp(uMorph*1.75-aExt.z*0.75,0.0,1.0);m=m*m*(3.0-2.0*m);float b=sin(m*3.14159);vec2 q=mix(p.xy,aExt.xy,m);float w=b*(0.9+aExt.z*0.9);q=mat2(cos(w),-sin(w),sin(w),cos(w))*q*(1.0+b*(0.10+0.42*fract(aExt.z*7.31)));p=vec3(q,mix(p.z,0.9,m));vis=mix(vis,1.0,m);vM=m;}
+vA=aAlpha*vis;gl_Position=vec4(uCenter+p.xy*uScale,0.0,1.0);gl_PointSize=aSize*uPx*(uMode<0.5?0.62+0.38*abs(p.z):1.0);}`,
+`precision mediump float;uniform vec3 uColor;uniform vec3 uColor2;uniform float uMode;varying float vA;varying float vZ;varying float vM;varying float vH;
+void main(){float d=length(gl_PointCoord-0.5);float a=uMode<1.5?smoothstep(0.5,0.28,d):exp(-d*d*16.0);vec3 c=uMode<0.5?mix(uColor2,uColor,smoothstep(0.05,0.7,vZ)):uColor;if(uMode<0.5&&vM>0.0){vec3 k=vH>0.75?vec3(1.0,0.50,0.12):vH>0.25?vec3(1.0,0.94,0.88):vec3(0.42,0.36,0.32);c=mix(c,k,vM);}a*=vA;if(a<0.004)discard;gl_FragColor=vec4(c*a,a);}`);
+bp=mk(`attribute vec2 aQuad;void main(){gl_Position=vec4(aQuad,0.0,1.0);}`,
+`precision mediump float;uniform vec2 uC;uniform float uR;uniform vec3 uBody;uniform vec3 uRim;uniform float uFade;
+void main(){vec2 p=(gl_FragCoord.xy-uC)/uR;float d=length(p);float inside=clamp((1.0-d)*uR+0.5,0.0,1.0);float z=sqrt(max(0.0,1.0-d*d));vec3 n=vec3(p,z);
+float lit=clamp(dot(n,normalize(vec3(0.62,0.52,0.6))),0.0,1.0);float rim=pow(1.0-z,2.4);float side=0.28+0.72*clamp(dot(p,normalize(vec2(0.75,0.6)))*0.5+0.5,0.0,1.0);
+float spec=pow(lit,38.0)*0.32+pow(lit,6.0)*0.10;float a=inside*clamp(0.70+rim*0.28,0.0,1.0);vec3 c=uBody*(0.7+0.5*lit)+uRim*rim*0.95*side+vec3(1.0,0.86,0.72)*spec;
+float au=exp(-pow(max(d-1.0,0.0)*6.0,1.15))*(1.0-inside)*0.5*side;vec4 s=vec4(c*a,a)+vec4(uRim*au,au*0.9);vec4 f=vec4(vec3(0.03,0.02,0.015)*0.34,0.34)*inside;gl_FragColor=mix(s,f,uFade);}`);
+const loc=(p,n)=>Object.fromEntries(n.map(k=>[k,k[0]==='a'?gl.getAttribLocation(p,k):gl.getUniformLocation(p,k)]));
+D=loc(dp,['aPos','aExt','aSize','aAlpha','uMorph','uRot','uScale','uCenter','uPx','uMode','uColor','uColor2']);B=loc(bp,['aQuad','uC','uR','uBody','uRim','uFade']);
+lb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,lb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(land),gl.STATIC_DRAW);eb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,eb);gl.bufferData(gl.ARRAY_BUFFER,ext,gl.STATIC_DRAW);qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);sb=gl.createBuffer();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+else g2=o.canvas.getContext('2d');
+function resize(){W=Math.max(1,o.canvas.offsetWidth);H=Math.max(1,o.canvas.offsetHeight);dpr=Math.min(Math.max(window.devicePixelRatio||1,1.5),2);o.canvas.width=Math.round(W*dpr);o.canvas.height=Math.round(H*dpr);R=Math.min(W*.42,H*.47);cx=W*.43;cy=H*.51;if(gl)gl.viewport(0,0,o.canvas.width,o.canvas.height);if(o.dial){o.dial.style.left=(cx-R)+'px';o.dial.style.top=(cy-R)+'px';o.dial.style.width=o.dial.style.height=2*R+'px'}}
+const fade=()=>{const c=Math.max(0,Math.min(1,(mo-.15)/.6));return c*c*(3-2*c)};
+function sparks(){const vis=Math.max(0,1-mo*4),G=[],E=[],Y=[];if(!vis)return[G,E,Y];const put=(l,p,s,a)=>l.push(p[0],p[1],p[2],s,a*vis);for(let i=0;i<=150;i++)put(E,arc(i/150),1.9,.75);const sw=com.reduce((m,c)=>Math.max(m,c.sw||0),0);
+put(G,you,30,.45);put(E,you,8,1);put(Y,you,3,1);put(G,them,24+sw*26,.35+sw*.5);put(E,them,7,1);put(Y,them,2.6,1);
+for(const c of com){for(let k=0;k<18;k++){const t=c.t-c.dir*k*.013;if(t<0||t>1)continue;put(G,arc(t),17-k*.8,(1-k/18)*.95*c.f)}put(Y,arc(c.t),4.6,c.f)}return[G,E,Y]}
+function tag(el,p,s){if(!el)return;const x=cx+p[0]*R,y=cy-p[1]*R+(s?22:-22),on=p[2]>.12&&mo<.12;el.style.opacity=on?'1':'0';const w=el.offsetWidth;el.style.transform='translate('+Math.max(4,Math.min(W-w-6,x-w/2)).toFixed(1)+'px,'+Math.max(4,Math.min(H-28,y-el.offsetHeight/2)).toFixed(1)+'px)'}
+function draw(){const m=mat(),S=sparks();if(gl){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(bp);gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.enableVertexAttribArray(B.aQuad);gl.vertexAttribPointer(B.aQuad,2,gl.FLOAT,false,0,0);gl.uniform2f(B.uC,cx*dpr,(H-cy)*dpr);gl.uniform1f(B.uR,R*dpr);gl.uniform3fv(B.uBody,K.body);gl.uniform3fv(B.uRim,K.rim);gl.uniform1f(B.uFade,fade());gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disableVertexAttribArray(B.aQuad);
+gl.useProgram(dp);gl.uniformMatrix3fv(D.uRot,false,new Float32Array(m));gl.uniform2f(D.uScale,R/W*2,R/H*2);gl.uniform2f(D.uCenter,cx/W*2-1,1-cy/H*2);gl.uniform1f(D.uPx,dpr);gl.bindBuffer(gl.ARRAY_BUFFER,lb);gl.enableVertexAttribArray(D.aPos);gl.vertexAttribPointer(D.aPos,3,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(D.aSize);gl.disableVertexAttribArray(D.aAlpha);gl.vertexAttrib1f(D.aSize,Math.max(1.2,Math.min(2.4,R*.0135)));gl.vertexAttrib1f(D.aAlpha,1);gl.uniform1f(D.uMode,0);gl.uniform1f(D.uMorph,mo);gl.bindBuffer(gl.ARRAY_BUFFER,eb);gl.enableVertexAttribArray(D.aExt);gl.vertexAttribPointer(D.aExt,4,gl.FLOAT,false,0,0);gl.uniform3fv(D.uColor,K.dot);gl.uniform3fv(D.uColor2,K.back);gl.drawArrays(gl.POINTS,0,land.length/3);gl.disableVertexAttribArray(D.aExt);gl.vertexAttrib4f(D.aExt,0,0,0,0);gl.uniform1f(D.uMorph,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([].concat(S[0],S[1],S[2])),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(D.aSize);gl.enableVertexAttribArray(D.aAlpha);gl.vertexAttribPointer(D.aPos,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(D.aSize,1,gl.FLOAT,false,20,12);gl.vertexAttribPointer(D.aAlpha,1,gl.FLOAT,false,20,16);
+let f=0;[[S[0],2,K.arc],[S[1],1,K.arc],[S[2],1,[1,1,1]]].forEach(([l,md,c])=>{const n=l.length/5;gl.uniform1f(D.uMode,md);gl.uniform3fv(D.uColor,c);if(n)gl.drawArrays(gl.POINTS,f,n);f+=n})}
+else if(g2){const g=g2;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const F=fade();g.globalAlpha=1-F*.8;let q=g.createRadialGradient(cx,cy,R*.98,cx,cy,R*1.3);q.addColorStop(0,'rgba(255,132,44,.42)');q.addColorStop(1,'rgba(255,132,44,0)');g.fillStyle=q;g.beginPath();g.arc(cx,cy,R*1.3,0,7);g.fill();
+q=g.createRadialGradient(cx-R*.2,cy+R*.15,R*.35,cx,cy,R);q.addColorStop(0,'rgba(20,12,8,.8)');q.addColorStop(.8,'rgba(52,25,10,.86)');q.addColorStop(1,'rgba(255,132,44,.95)');g.fillStyle=q;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();g.globalAlpha=1;
+for(let i=0;i<land.length;i+=3){const z=m[2]*land[i]+m[5]*land[i+1]+m[8]*land[i+2];let X=m[0]*land[i]+m[3]*land[i+1]+m[6]*land[i+2],Y=m[1]*land[i]+m[4]*land[i+1]+m[7]*land[i+2];const j=i/3*4;let u=Math.max(0,Math.min(1,mo*1.75-ext[j+2]*.75));u=u*u*(3-2*u);if(u){const b=Math.sin(u*Math.PI),w=b*(.9+ext[j+2]*.9),k=1+b*(.1+.42*((ext[j+2]*7.31)%1)),x0=X+(ext[j]-X)*u,y0=Y+(ext[j+1]-Y)*u;X=(x0*Math.cos(w)+y0*Math.sin(w))*k;Y=(y0*Math.cos(w)-x0*Math.sin(w))*k}X=cx+X*R;Y=cy-Y*R;if(u>.5){g.fillStyle=ext[j+3]>.75?'#FF7A1A':ext[j+3]>.25?'#FFF0E0':'#6B5C52';g.fillRect(X-.8,Y-.8,1.7,1.7);continue}g.fillStyle=z>0?'rgba(255,240,224,'+Math.min(1,z*2+.1).toFixed(2)+')':'rgba(190,96,36,'+(-z*.3).toFixed(2)+')';g.fillRect(X-.7,Y-.7,1.5,1.5)}
+S.forEach((l,k)=>{for(let i=0;i<l.length;i+=5){const p=ap(m,[l[i],l[i+1],l[i+2]]);if(p[2]<0&&Math.hypot(p[0],p[1])<1)continue;g.globalAlpha=k?l[i+4]:l[i+4]*.3;g.fillStyle=k===2?'#FFF':'#FF8C32';g.beginPath();g.arc(cx+p[0]*R,cy-p[1]*R,l[i+3]/2,0,7);g.fill()}});g.globalAlpha=1}
+if(o.dial)o.dial.style.opacity=String(Math.max(0,Math.min(1,(mo-.72)/.28)));tag(o.you,ap(m,you),1);tag(o.them,ap(m,them),0)}
+function phys(dt,now){if(drag)return;const co=Math.hypot(view.vy,view.vp)>.05&&now-rel<1500;if(co){view.yaw+=view.vy*dt;view.pitch=band(view.pitch+view.vp*dt,-1.1,1.1);const f=Math.exp(-dt/.45);view.vy*=f;view.vp*=f}
+else if(now-rel>2400){hov.x+=(hov.tx-hov.x)*Math.min(1,dt*6);hov.y+=(hov.ty-hov.y)*Math.min(1,dt*6);const sway=Math.sin((now-t0)/5200)*.2,ty=home.yaw+hov.x*.22+sway,tp=home.pitch+hov.y*.16,w=2*Math.PI/1.1,k=w*w,c=2*w,ey=wrap(view.yaw-ty);view.vy+=(-k*ey-c*view.vy)*dt;view.vp+=(-k*(view.pitch-tp)-c*view.vp)*dt;view.yaw=ty+ey+view.vy*dt;view.pitch+=view.vp*dt}else view.vy=view.vp=0}
+function tick(now){com=com.filter(c=>{const a=now-c.at;if(a<950){c.dir=1;c.t=ease(a/950);c.f=1;c.sw=0;return true}if(a<1110){c.t=1;c.f=0;c.sw=Math.sin((a-950)/160*Math.PI);return true}if(a<1910){c.dir=-1;c.t=1-ease((a-1110)/800);c.f=.65;c.sw=0;return true}return false})}
+function frame(now){const dt=Math.min(1/30,Math.max(1/240,(now-last)/1000||1/60));last=now;if(mo!==want)mo=o.reduced.matches?want:want>mo?Math.min(want,mo+dt/1.5):Math.max(want,mo-dt/1.5);if(!o.reduced.matches)phys(dt,now);tick(now);draw();if((!o.reduced.matches||drag)&&!document.hidden)raf=requestAnimationFrame(frame);else running=false}
+const wake=()=>{if(running)return;running=true;last=performance.now();raf=requestAnimationFrame(frame)};
+const dn=e=>{if(e.button)return;o.canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,h:[{x:e.clientX,y:e.clientY,t:performance.now()}]};view.vy=view.vp=0;o.canvas.style.cursor='grabbing';wake()};
+const mv=e=>{if(!drag){const r=o.canvas.getBoundingClientRect();hov.tx=(e.clientX-r.left)/r.width-.5;hov.ty=(e.clientY-r.top)/r.height-.5;return}view.yaw+=(e.clientX-drag.x)/R;view.pitch=band(view.pitch+(e.clientY-drag.y)/R,-1.1,1.1);drag.x=e.clientX;drag.y=e.clientY;const n=performance.now();drag.h.push({x:e.clientX,y:e.clientY,t:n});while(drag.h.length>2&&n-drag.h[0].t>100)drag.h.shift()};
+const upp=()=>{if(!drag)return;const a=drag.h[0],b=drag.h[drag.h.length-1],t=Math.max(.008,(b.t-a.t)/1000);if(performance.now()-b.t<80&&!o.reduced.matches){view.vy=(b.x-a.x)/t/R;view.vp=(b.y-a.y)/t/R}drag=null;rel=performance.now();o.canvas.style.cursor='grab'};
+const lv=()=>{hov.tx=hov.ty=0},vis=()=>{if(!document.hidden)wake()};
+[['pointerdown',dn],['pointermove',mv],['pointerup',upp],['pointercancel',upp],['pointerleave',lv]].forEach(a=>o.canvas.addEventListener(a[0],a[1]));document.addEventListener('visibilitychange',vis);o.reduced.addEventListener('change',wake);
+resize();const ro=new ResizeObserver(()=>{resize();draw()});ro.observe(o.canvas);draw();wake();
+return{arc(min){A1=A0+min/2*RAD;lay();if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,eb);gl.bufferData(gl.ARRAY_BUFFER,ext,gl.STATIC_DRAW)}if(want&&!o.reduced.matches)mo=Math.min(mo,.52);draw();wake()},morph(v){want=v?1:0;if(o.reduced.matches){mo=want;draw()}wake()},pulse(){if(o.reduced.matches||com.length>5||want)return;com.push({at:performance.now(),t:0,dir:1,f:1,sw:0});wake()},stop(){cancelAnimationFrame(raf);running=true;ro.disconnect();document.removeEventListener('visibilitychange',vis);o.reduced.removeEventListener('change',wake)}}}
+function makeCable(o){
+const N=24,LEN=42,pts=[],prev=[],pin=new Array(N+1).fill(false),tip={x:0,y:0,vx:0,vy:0};
+let th=0,spring={r:.5,d:1},drag=null,magnet=null,mel=null,running=false,quiet=0,last=0,placed=false,glint=null,settled=null,raf=0,ledT=0;
+const fr=()=>{const w=o.win.getBoundingClientRect();return{l:w.left,t:w.top,k:w.width/o.win.offsetWidth||1}};
+const mid=(el,f)=>{const r=el.getBoundingClientRect();return{x:(r.left-f.l)/f.k,y:(r.top+r.height/2-f.t)/f.k,w:r.width/f.k}};
+const src=()=>mid(o.boot,fr());
+const plist=()=>{const f=fr();return o.ports().map(p=>{const m=mid(p.el,f);return{key:p.key,el:p.el,x:m.x+m.w/2,y:m.y}})};
+const at=e=>{const f=fr();return{x:(e.clientX-f.l)/f.k,y:(e.clientY-f.t)/f.k}};
+const sm=t=>{const c=Math.max(0,Math.min(1,t));return c*c*(3-2*c)},ang=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const near=(p,reach,ps)=>{let b=null;for(const q of ps){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<reach&&(!b||d<b.d))b={...q,d}}return b};
+const mark=el=>{if(mel===el)return;if(mel)mel.firstElementChild.dataset.magnet='';mel=el;if(el)el.firstElementChild.dataset.magnet='1'};
+const goal=()=>plist().find(p=>p.key===o.target())||{x:60,y:200,key:null};
+function still(s,e){const b=Math.min(46,Math.max(8,(s.x-4)*.6));for(let i=0;i<=N;i++){const t=i/N,u=1-t,c1=s.x-b,c2=e.x-b;
+const p={x:u*u*u*s.x+3*u*u*t*c1+3*u*t*t*c2+t*t*t*e.x,y:u*u*u*s.y+3*u*u*t*s.y+3*u*t*t*e.y+t*t*t*e.y};pts[i]=p;prev[i]={...p}}}
+function sim(dt,s,e,docked){const D=Math.hypot(e.x-s.x,e.y-s.y),b=Math.min(30,Math.max(8,(s.x-8)*.55),D*.3+6),seg=(D+8*b*b/(3*Math.max(D,1))+12)/N,gx=-900*dt*dt,gy=380*dt*dt;
+pin.fill(false);pin[0]=pin[1]=pin[N]=true;if(docked)pin[N-1]=true;let mo=0;
+for(let i=0;i<=N;i++){if(pin[i])continue;const p=pts[i],q=prev[i];let vx=(p.x-q.x)*.94,vy=(p.y-q.y)*.94;const v=Math.hypot(vx,vy);if(v>40){vx*=40/v;vy*=40/v}mo=Math.max(mo,v);q.x=p.x;q.y=p.y;p.x+=vx+gx;p.y+=vy+gy}
+const fix=(i,x,y)=>{pts[i].x=prev[i].x=x;pts[i].y=prev[i].y=y};
+for(let k=0;k<24;k++){fix(0,s.x,s.y);fix(1,s.x-seg,s.y);fix(N,e.x,e.y);if(docked)fix(N-1,e.x-seg*Math.cos(th),e.y-seg*Math.sin(th));
+for(let i=0;i<N;i++){const p=pts[i],q=pts[i+1],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1e-4,f=(d-seg)/d,a=pin[i]?0:1,c=pin[i+1]?0:1,m=a+c;if(!m)continue;p.x+=dx*f*a/m;p.y+=dy*f*a/m;q.x-=dx*f*c/m;q.y-=dy*f*c/m}
+for(let i=2;i<N-1;i++)if(pts[i].x<9)pts[i].x=9}return mo}
+function draw(){let d='M'+pts[0].x.toFixed(1)+' '+pts[0].y.toFixed(1);for(let i=1;i<N;i++)d+='Q'+pts[i].x.toFixed(1)+' '+pts[i].y.toFixed(1)+' '+((pts[i].x+pts[i+1].x)/2).toFixed(1)+' '+((pts[i].y+pts[i+1].y)/2).toFixed(1);
+d+='L'+pts[N].x.toFixed(1)+' '+pts[N].y.toFixed(1);for(const k in o.paths)o.paths[k]&&o.paths[k].setAttribute('d',d);
+o.plug.style.transform='translate('+tip.x.toFixed(2)+'px,'+tip.y.toFixed(2)+'px) rotate('+th.toFixed(4)+'rad)'}
+const end=()=>({x:tip.x-LEN*Math.cos(th),y:tip.y-LEN*Math.sin(th)});
+function step(now){const dt=Math.min(1/30,Math.max(1/240,(now-last)/1000||1/60));last=now;const s=src(),ps=plist(),calm=o.reduced.matches;let docked=false,aim=null;
+if(drag){const raw={x:drag.x+drag.ox,y:drag.y+drag.oy};magnet=near(raw,46,ps);mark(magnet&&magnet.el);const k=magnet?sm(1-magnet.d/46):0;tip.x=raw.x+(magnet?(magnet.x-raw.x)*k:0);tip.y=raw.y+(magnet?(magnet.y-raw.y)*k:0);aim=magnet?k:null}
+else{const g=goal(),off=Math.hypot(tip.x-g.x,tip.y-g.y);docked=true;
+if(calm||(g.key&&g.key===settled&&off<40)){tip.x=g.x;tip.y=g.y;tip.vx=tip.vy=0;settled=g.key}
+else{settled=null;const w=2*Math.PI/spring.r,st=w*w,da=2*spring.d*w,h=dt/4;for(let i=0;i<4;i++){tip.vx+=(-st*(tip.x-g.x)-da*tip.vx)*h;tip.vy+=(-st*(tip.y-g.y)-da*tip.vy)*h;tip.x+=tip.vx*h;tip.y+=tip.vy*h}
+if(Math.hypot(tip.x-g.x,tip.y-g.y)<.1&&Math.hypot(tip.vx,tip.vy)<2){tip.x=g.x;tip.y=g.y;tip.vx=tip.vy=0;settled=g.key;spring={r:.5,d:1}}}}
+const free=Math.atan2(tip.y-pts[N-2].y,tip.x-pts[N-2].x);let want=docked?0:free;if(aim!=null)want=free+ang(free,0)*aim;const turn=ang(th,want);th+=calm||docked?turn:turn*.3;
+let mo=0;if(calm)still(s,end());else mo=sim(dt,s,end(),docked&&!drag);
+const G=o.paths.f;if(glint&&G){const p=(now-glint)/900;if(p>=1){glint=null;G.setAttribute('opacity','0')}else{G.style.strokeDashoffset=String(46-p*1046);G.setAttribute('opacity',String(Math.sin(Math.PI*p)))}}
+o.plug.dataset.free=drag&&!(magnet&&magnet.d<14)?'1':'';draw();
+quiet=!drag&&!glint&&mo<.02&&Math.abs(turn)<.0005&&Math.hypot(tip.vx,tip.vy)<.5?quiet+1:0}
+function frame(now){step(now);if(quiet<40)raf=requestAnimationFrame(frame);else running=false}
+function wake(){if(!placed){const g=goal();if(!g.key)return;tip.x=g.x;tip.y=g.y;th=0;still(src(),end());settled=g.key;placed=true;draw()}
+quiet=0;if(!running){running=true;last=performance.now();raf=requestAnimationFrame(frame)}}
+return{wake,stop(){cancelAnimationFrame(raf);clearTimeout(ledT)},
+pulse(){if(o.reduced.matches||drag)return;glint=performance.now();if(o.led){o.led.setAttribute('fill','#FFFFFF');clearTimeout(ledT);ledT=setTimeout(()=>o.led.setAttribute('fill','#FF9A4D'),1100)}wake()},
+down(e){if(e.button)return;e.currentTarget.setPointerCapture(e.pointerId);const p=at(e);drag={x:p.x,y:p.y,ox:tip.x-p.x,oy:tip.y-p.y,sx:p.x,sy:p.y,moved:false,h:[{...p,t:performance.now()}]};o.plug.dataset.lift='1';wake()},
+move(e){if(!drag)return;const p=at(e),n=performance.now();drag.x=p.x;drag.y=p.y;if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>3)drag.moved=true;drag.h.push({...p,t:n});while(drag.h.length>2&&n-drag.h[0].t>110)drag.h.shift()},
+up(e){if(!drag)return;const d=drag;drag=null;o.plug.dataset.lift='';const got=magnet;magnet=null;mark(null);if(!d.moved){o.onTap();wake();return}
+const a=d.h[0],b=d.h[d.h.length-1],t=Math.max(.008,(b.t-a.t)/1000),v={x:(b.x-a.x)/t,y:(b.y-a.y)/t};let c=e.type==='pointerup'?got:null;
+if(!c&&e.type==='pointerup'&&Math.hypot(v.x,v.y)>250)c=near({x:tip.x+v.x*.099,y:tip.y+v.y*.099},70,plist());
+tip.vx=v.x;tip.vy=v.y;spring={r:.42,d:.8};settled=null;if(c&&c.key!==o.target())o.onPlug(c.key);wake()}}}
+const LINES=[
+{id:'main',name:'Main account',service:'Claude subscription',s:81,sr:'1 h 13 min',w:84,wr:'5 d 20 h',meters:true,pace:'At this pace the session lasts until it resets at 3:50 PM.'},
+{id:'work',name:'Work',service:'Claude subscription',s:0,sr:'',w:0,wr:'4 h 23 min',meters:true,out:'7:00 PM'},
+{id:'studio',name:'Studio',service:'Claude subscription',s:100,sr:'1 h 43 min',w:100,wr:'6 d 20 h',meters:true,pace:'Nothing used yet. The session resets at 4:20 PM.'},
+{id:'side',name:'Side projects',service:'Claude subscription',s:100,sr:'5 h',w:89,wr:'1 d 6 h',meters:true,pace:'Signed in again. Nothing used this session.'},
+{id:'key',name:'Backup key',service:'Anthropic API key',plain:true,p1:'Pay as you go',p2:'Tested 9 min ago',pace:'Every request on this key costs credit.'}];
+const LOG=[['Main account, 4 requests','3 min ago'],['Main account, 6 requests','24 min ago'],['Main account, 3 requests','27 min ago'],['Main account, 4 requests','42 min ago'],['Main account, 9 requests','2 h ago'],['Moved from Work to Main account','2 h ago'],['Work reached its weekly limit','2 h ago']];
+const rad=a=>a*Math.PI/180;
+class Component extends DCLogic {
+constructor(props){
+super(props);
+this.state={active:'main',auto:true,off:{},signed:false,note:'',sec:0,piece:null};
+this.toGlobe=()=>this.setState({piece:'globe'});this.toClock=()=>this.setState({piece:'clock'});
+this.sock={};this.sockRef={};LINES.forEach(l=>{this.sockRef[l.id]=el=>{this.sock[l.id]=el}});
+['Win','Boot','Art','Canvas','You','Them','Dial','Plug','Led'].forEach(k=>{this['set'+k]=el=>{this['el'+k]=el}});
+this.paths={};this.strand={};'abcdef'.split('').forEach(k=>{this.strand[k]=el=>{this.paths[k]=el}});
+this.setAuto=()=>this.setState({auto:true,active:'main',note:''});
+this.setMine=()=>this.setState({auto:false,note:''});
+this.plugDown=e=>this.cable&&this.cable.down(e);this.plugMove=e=>this.cable&&this.cable.move(e);this.plugUp=e=>this.cable&&this.cable.up(e);
+}
+piece(){return this.state.piece??this.props.centerpiece??'globe'}
+usable(l){if(this.state.off[l.id])return false;if(l.out)return false;if(l.id==='side')return this.state.signed;return true}
+use(id){const l=LINES.find(x=>x.id===id);
+if(this.usable(l)){this.setState({active:id,auto:false,note:''});return true}
+this.setState({note:l.out?l.name+' has no usage until '+l.out+'.':this.state.off[id]?l.name+' is paused. Turn it on to use it.':'Sign in to '+l.name+' first.'});return false}
+componentDidMount(){
+this.wasPiece=this.piece();
+this.mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+this.cable=makeCable({win:this.elWin,boot:this.elBoot,ports:()=>Object.keys(this.sock).filter(k=>this.sock[k]).map(k=>({key:k,el:this.sock[k]})),plug:this.elPlug,led:this.elLed,paths:this.paths,reduced:this.mq,target:()=>this.state.active,onPlug:k=>this.use(k),onTap:()=>this.setState({note:'Drag the plug onto any line to use that line.'})});
+if(this.elCanvas)this.globe=makeGlobe({art:this.elArt,canvas:this.elCanvas,you:this.elYou,them:this.elThem,dial:this.elDial,clock:this.piece()==='clock',mins:this.ends()[0],reduced:this.mq});
+this.beat=()=>{clearInterval(this.iv);if(this.mq.matches)return;let n=0;this.iv=setInterval(()=>{n++;this.setState({sec:n});if(n%3===1){this.cable.pulse();this.globe&&this.globe.pulse()}},1000)};
+this.mq.addEventListener('change',this.beat);this.beat();
+this.ro=new ResizeObserver(()=>this.cable.wake());this.ro.observe(this.elWin);
+if(document.fonts)document.fonts.ready.then(()=>this.cable.wake());
+}
+componentDidUpdate(){const pc=this.piece(),S=this.state,k=[S.active,S.note,S.signed].join();if(this.globe&&this.wasPiece!==undefined&&pc!==this.wasPiece)this.globe.morph(pc==='clock');this.wasPiece=pc;if(this.cable&&k!==this.wasKey)this.cable.wake();this.wasKey=k;const mn=this.ends()[0];if(this.globe&&this.wasMin!==undefined&&mn!==this.wasMin)this.globe.arc(mn);this.wasMin=mn}
+ends(){return{main:[73,'Main account'],studio:[103,'Studio'],side:[300,'Side projects'],key:[73,'Main account']}[this.state.active]}
+componentWillUnmount(){clearInterval(this.iv);this.ro&&this.ro.disconnect();this.cable&&this.cable.stop();this.globe&&this.globe.stop();this.mq&&this.mq.removeEventListener('change',this.beat)}
+clockVals(){const at=(g,r)=>[r*Math.sin(rad(g)),-r*Math.cos(rad(g))],f=p=>p[0].toFixed(1)+' '+p[1].toFixed(1),now=(2+37/60)*30;
+const flag=(h,m,t)=>{const g=(h+m/60)*30,p=at(g,106),r=p[0]>0;return{d:'M'+f(at(g,79))+' L'+f(at(g,102)),x:(p[0]+(r?2:-2)).toFixed(0),y:(p[1]+4).toFixed(0),a:r?'start':'end',t}};
+const E=this.ends(),s=Math.max(0,E[0]*60-this.state.sec),z=n=>String(n).padStart(2,'0');
+return{hand:'M'+f(at(now,74))+' L'+f(at(now,98)),who:'until '+E[1]+' resets',left:Math.floor(s/3600)+':'+z(Math.floor(s/60)%60)+':'+z(s%60),flags:[flag(3,50,'3:50 Main'),flag(4,20,'4:20 Studio'),flag(7,0,'7:00 Work')]}}
+renderVals(){
+const S=this.state,piece=this.piece();
+const cur=LINES.find(l=>l.id===S.active),next=LINES.find(l=>l.id!==S.active&&this.usable(l));
+const lines=LINES.map((l,i)=>{const act=l.id===S.active,on=!S.off[l.id],fix=l.id==='side'&&!S.signed,nx=next&&next.id===l.id;
+return{...l,act,ref:this.sockRef[l.id],meters:!!l.meters&&!fix,plain:!!l.plain||fix,p1:fix?'Signed out':l.p1,p2:fix?'':l.p2,sText:l.s+'%',wText:l.w+'%',fix:fix&&on,noFix:!(fix&&on),
+sep:i?'1px solid rgba(255,255,255,.1)':'1px solid transparent',rad:i===0?'17px 17px 0 0':i===LINES.length-1?'0 0 17px 17px':'0',bg:act?'rgba(255,122,26,.17)':'transparent',dim:on?1:.6,fill:act?'fill':'fill plain',
+status:!on?'Paused':act?'In use':l.out?'Back 7:00 PM':nx?'Next':'Ready',sc:act?'#FF9A4D':nx?'#FFFFFF':'#D8D0C9',on,
+useLabel:act?l.name+' is in use':'Use '+l.name+' now',switchLabel:l.name+' can be used',moreLabel:'More for '+l.name,dragLabel:'Move '+l.name+' in the order',
+use:()=>this.use(l.id),signIn:()=>this.setState({signed:true,note:''}),
+toggle:()=>{const o={off:{...S.off,[l.id]:on}};if(act&&on&&next)o.active=next.id;this.setState(o)}}});
+return{setWin:this.setWin,setBoot:this.setBoot,setArt:this.setArt,setCanvas:this.setCanvas,setYou:this.setYou,setThem:this.setThem,setDial:this.setDial,toGlobe:this.toGlobe,toClock:this.toClock,globeCls:piece==='globe'?'on':'',clockCls:piece==='clock'?'on':'',artLabel:piece==='globe'?'Globe with requests travelling between this computer and Anthropic':'Timer counting down to the next reset',setPlug:this.setPlug,setLed:this.setLed,strand:this.strand,plugDown:this.plugDown,plugMove:this.plugMove,plugUp:this.plugUp,
+cur:{...cur,meters:!!cur.meters,sText:cur.s+'%',wText:cur.w+'%'},lines,nextName:next?next.name:'none',log:LOG.map(a=>({t:a[0],w:a[1]})),
+showGlobe:piece==='globe',showClock:piece==='clock',clock:this.clockVals(),
+isAuto:S.auto,isMine:!S.auto,setAuto:this.setAuto,setMine:this.setMine,autoCls:S.auto?'on':'',mineCls:S.auto?'':'on',
+hint:S.note||(S.auto?'Tried top to bottom. Drag the plug to pick one.':'Stays on '+cur.name+' until it runs out.')}
+}
+}
+</script>
+</body>
+</html>

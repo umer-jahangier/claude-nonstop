@@ -61,4 +61,6 @@ async function pick(wanted, accountId, creds, cfg = config.load(), opts) {
 const known = (accountId) => (cache.get(accountId) || {}).models || null;
 const forget = (accountId) => cache.delete(accountId);
 
-module.exports = { list, pick, known, forget, isModelRefusal, parse, FRESH_MS };
+module.exports = {
+  remember: () => [...cache],
+  recall: (m) => m.forEach(([id, v]) => cache.set(id, v)), list, pick, known, forget, isModelRefusal, parse, FRESH_MS };

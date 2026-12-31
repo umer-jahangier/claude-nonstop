@@ -1,0 +1,10 @@
+[package]
+name = "gate"
+description = "How the native programs find the gateway on this computer, ask it something, and start it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+notch-core = { path = "../core" }

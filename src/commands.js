@@ -13,6 +13,7 @@ const keys = require('./keys');
 const relay = require('./relay');
 const accounts = require('./accounts');
 const state = require('./state');
+const causes = require('./causes');
 const claude = require('./claude');
 const keystore = require('./keystore');
 const desktop = require('./desktop');
@@ -43,18 +44,16 @@ function ago(at) {
   return `${Math.round(m / 60)} h ago`;
 }
 
-function describeKeyCheck(c) {
+function describeKeyCheck(c, entry) {
   if (!c) return 'not checked yet';
-  const detail = c.detail ? `: ${c.detail}` : '';
-  if (c.verdict === 'ok') return 'works';
-  if (c.verdict === 'used-up') return `used up (HTTP ${c.status}${detail})`;
-  return `kept, the problem isn't this key (${c.status ? `HTTP ${c.status}` : 'no answer'}${detail})`;
+  return c.verdict === 'ok' ? 'works' : causes.aboutCheck('key', entry, c);
 }
 
-function describeAccountCheck(c, u) {
+function describeAccountCheck(c, u, account) {
   const used = u && u.session ? `; ${require('./usage').describe(u)}` : '';
   if (!c) return `not checked yet${used}`;
-  return `${c.ok ? 'had usage left' : c.reason} (${ago(c.at)})${used}`;
+  const problem = causes.problem('account', account, c);
+  return `${problem ? problem.text.replace(/\.$/, '') : c.ok ? 'had usage left' : 'not checked since something went wrong'} (${ago(c.at)})${used}`;
 }
 
 function requireClaude() {
@@ -115,6 +114,8 @@ async function serve(args) {
   try {
     marketplace.ensure();
   } catch {}
+  // With the gateway asleep most of the time, the notch program answers in its place.
+  if (await require('./native').startDoor(cfg)) return 0;
   try {
     await require('./server').serve();
   } catch (err) {
@@ -136,10 +137,29 @@ async function ui(args = []) {
     say(`couldn't start the local server; details are in ${paths.GATEWAY_LOG}`);
     return 1;
   }
+  // The app's own window, when it's installed. It asks the gateway for a link of its own, so
+  // nothing secret is on its command line. The browser is there for everybody else.
+  if (!args.includes('--no-open') && !args.includes('--browser') && require('./native').open('app')) {
+    out('Opened the claude-nonstop app. To use your browser instead: claude-nonstop ui --browser');
+    return 0;
+  }
   const url = `${uiUrl(cfg)}/auth?t=${encodeURIComponent(v.uiToken)}`;
-  if (!args.includes('--no-open') && openBrowser(url)) out(`Opened the claude-nonstop web UI. If no browser window appeared, open:\n  ${url}`);
+  // What the browser is started with can be seen by other programs, so it gets a link that works
+  // once. The lasting one is only printed.
+  if (!args.includes('--no-open') && openBrowser((await linkOnce(cfg, v)) || url)) out(`Opened the claude-nonstop web UI. If no browser window appeared, open:\n  ${url}`);
   else out(`Open the claude-nonstop web UI at:\n  ${url}`);
   return 0;
+}
+
+// A link to the page that works once, for 30 seconds.
+async function linkOnce(cfg, v) {
+  const r = await require('./http').request(`${gatewayUrl(cfg)}/api/app-link`, { method: 'POST', body: '{}', headers: { authorization: `Bearer ${v.notchToken}`, 'content-type': 'application/json' }, timeoutMs: 5000 });
+  try {
+    const { pathname, search } = new URL(JSON.parse(r.body).url);
+    return r.status === 200 ? `${uiUrl(cfg)}${pathname}${search}` : null;
+  } catch {
+    return null;
+  }
 }
 
 // The web UI's address, as the running server reported it: http://claude-nonstop.localhost
@@ -166,6 +186,8 @@ async function status() {
   out(`  Updates            ${cfg.autoUpdate === false ? 'off' : 'install themselves'}`);
   out(`  claude shortcut    ${shell.status().installed ? 'on' : 'off'}`);
   const d = desktop.status(desktop.settings(cfg, v));
+  const noNotch = cfg.notch.on || cfg.widget.on ? require('./supervise').liveHooksOff(cfg) : null;
+  if (noNotch) out(`  Notch              shows less about terminal sessions: ${noNotch}`);
   out(`  Desktop app        ${!d.installed ? 'not installed' : d.automatic ? 'set up to use the gateway' : 'not set up yet (run `claude-nonstop desktop`)'}`);
   out(`  Codex              ${!codex.installed() ? 'not installed' : codex.status(cfg).wired ? 'set up to use the gateway (no OpenAI sign-in needed)' : 'not set up yet (run `claude-nonstop connect codex`)'}`);
   // Where a new terminal session starts: the cable's line, else the first line in your order
@@ -187,8 +209,8 @@ function describeLine(cfg, s, l, i) {
   const paused = relay.isPaused(cfg, l.type, l.item) ? ' (paused)' : '';
   const p = providers.of(l.item);
   const what = l.type === 'account'
-    ? `${l.item.label} (${accounts.serviceName(l.item)} account)${paused}: ${describeAccountCheck(s.accounts[l.item.id], s.usage[l.item.id])}`
-    : `${l.item.label} (${p.name} API key ${keys.mask(l.item.key)})${paused}: ${describeKeyCheck(s.keys[l.item.id])}`;
+    ? `${l.item.label} (${accounts.serviceName(l.item)} account)${paused}: ${describeAccountCheck(s.accounts[l.item.id], s.usage[l.item.id], l.item)}`
+    : `${l.item.label} (${p.name} API key ${keys.mask(l.item.key)})${paused}: ${describeKeyCheck(s.keys[l.item.id], l.item)}`;
   return `${i + 1}. ${what}`;
 }
 
@@ -241,7 +263,7 @@ async function checkAllKeys() {
   out('API keys, tried top to bottom:');
   for (const [i, entry] of v.keys.entries()) {
     const check = await keys.check(entry, cfg);
-    out(`  ${i + 1}. ${entry.label.padEnd(16)} ${keys.mask(entry.key).padEnd(20)} ${describeKeyCheck(check)}`);
+    out(`  ${i + 1}. ${entry.label.padEnd(16)} ${keys.mask(entry.key).padEnd(20)} ${describeKeyCheck(check, entry)}`);
   }
   return 0;
 }
@@ -267,7 +289,7 @@ async function addKey(label) {
   }
   log(`added API key "${entry.label}"`);
   const check = await keys.check(entry, config.load());
-  out(`Saved "${entry.label}" (${keys.mask(key)}): ${describeKeyCheck(check)}`);
+  out(`Saved "${entry.label}" (${keys.mask(key)}): ${describeKeyCheck(check, entry)}`);
   return 0;
 }
 
@@ -299,7 +321,7 @@ async function listAccounts() {
   for (const [i, a] of cfg.accounts.entries()) {
     const login = bin || accounts.notClaude(a) ? await accounts.status(a, bin) : { loggedIn: null, error: 'Claude Code was not found' };
     const who = login.loggedIn ? `signed in${login.email ? ` as ${login.email}` : ''}${login.plan ? ` (${login.plan})` : ''}` : login.loggedIn === false ? 'not signed in' : `sign-in not checked (${login.error})`;
-    out(`  ${i + 1}. ${a.label} (${accounts.serviceName(a)})${a.enabled === false ? ' (off)' : ''}: ${who}; ${describeAccountCheck(s.accounts[a.id], s.usage[a.id])}`);
+    out(`  ${i + 1}. ${a.label} (${accounts.serviceName(a)})${a.enabled === false ? ' (off)' : ''}: ${who}; ${describeAccountCheck(s.accounts[a.id], s.usage[a.id], a)}`);
   }
   out('');
   out('Add one with `claude-nonstop accounts add "Work"` (a Claude account), `claude-nonstop accounts add "Work" --chatgpt` or `--gemini`, or in `claude-nonstop ui`.');
@@ -316,12 +338,12 @@ async function signInChatgpt(account) {
   try {
     creds = await login.done;
   } catch (err) {
-    say(`sign-in didn't finish: ${err.message}. Try again with \`claude-nonstop accounts login ${account.label}\`.`);
+    say(`sign-in didn't finish: ${causes.plain(err, 'The sign-in page').replace(/\.$/, '')}. Try again with \`claude-nonstop accounts login ${account.label}\`.`);
     return 1;
   }
   state.forgetAccount(account.id);
   const check = await accounts.probeChatgpt(account);
-  out(`Signed in to "${account.label}"${creds.email ? ` as ${creds.email}` : ''}${creds.plan ? ` (${creds.plan})` : ''}: ${check.ok ? 'it has usage left' : check.reason}`);
+  out(`Signed in to "${account.label}"${creds.email ? ` as ${creds.email}` : ''}${creds.plan ? ` (${creds.plan})` : ''}: ${check.ok ? 'it has usage left' : causes.aboutCheck('account', account, check)}`);
   return 0;
 }
 
@@ -335,12 +357,12 @@ async function signInGemini(account) {
   try {
     creds = await login.done;
   } catch (err) {
-    say(`sign-in didn't finish: ${err.message}. Try again with \`claude-nonstop accounts login ${account.label}\`.`);
+    say(`sign-in didn't finish: ${causes.plain(err, 'The sign-in page').replace(/\.$/, '')}. Try again with \`claude-nonstop accounts login ${account.label}\`.`);
     return 1;
   }
   state.forgetAccount(account.id);
   const check = await accounts.probeGemini(account);
-  out(`Signed in to "${account.label}"${creds.email ? ` as ${creds.email}` : ''}${creds.tier ? ` (${creds.tier})` : ''}: ${check.ok ? 'it has usage left' : check.reason}`);
+  out(`Signed in to "${account.label}"${creds.email ? ` as ${creds.email}` : ''}${creds.tier ? ` (${creds.tier})` : ''}: ${check.ok ? 'it has usage left' : causes.aboutCheck('account', account, check)}`);
   return 0;
 }
 
@@ -355,7 +377,7 @@ async function signIn(account, bin) {
     return code;
   }
   const check = await accounts.probe(account, bin);
-  out(`Signed in to "${account.label}": ${check.ok ? 'it has usage left' : check.reason}`);
+  out(`Signed in to "${account.label}": ${check.ok ? 'it has usage left' : causes.aboutCheck('account', account, check)}`);
   if (process.stdin.isTTY && (await prompt.confirm(`Bring "${account.label}"'s cloud sessions to this computer, so you can resume them here?`, true))) {
     await sessionsCommand(['import', account.label]);
   }
@@ -384,7 +406,7 @@ async function accountsCommand([sub, ...rest] = []) {
         try {
           const creds = openaiAuth.importCodexAuth(account.id);
           const check = await accounts.probeChatgpt(account);
-          out(`Added "${account.label}" with Codex's sign-in${creds.email ? ` (${creds.email})` : ''}: ${check.ok ? 'it has usage left' : check.reason}`);
+          out(`Added "${account.label}" with Codex's sign-in${creds.email ? ` (${creds.email})` : ''}: ${check.ok ? 'it has usage left' : causes.aboutCheck('account', account, check)}`);
           return 0;
         } catch (err) {
           config.update((c) => (c.accounts = c.accounts.filter((a) => a.id !== account.id)));
@@ -408,7 +430,7 @@ async function accountsCommand([sub, ...rest] = []) {
     const bin = cfg.accounts.some((a) => a.enabled !== false && !accounts.notClaude(a)) ? requireClaude() : claude.findClaude();
     for (const a of cfg.accounts.filter((x) => x.enabled !== false)) {
       const r = await accounts.probe(a, bin);
-      out(`  ${a.label}: ${r.ok ? 'has usage left' : r.reason}`);
+      out(`  ${a.label}: ${r.ok ? 'has usage left' : causes.aboutCheck('account', a, r)}`);
     }
     return 0;
   }
@@ -645,6 +667,13 @@ async function setup(args = []) {
     }
     if (desktopSettings) setUpDesktop(false);
   }
+  if (!args.includes('--no-native')) {
+    const native = require('./native');
+    const r = await native.ensure();
+    const has = native.status();
+    if (has.notch || has.app) out(`- ${has.notch && has.app ? 'The notch, the taskbar widget and the app window are' : has.notch ? 'The notch and the taskbar widget are' : 'The app window is'} installed. Change or switch them off under Settings.`);
+    if (!r.ok) out(`! ${r.why}`);
+  }
   if (!args.includes('--no-service')) {
     try {
       out(`- The gateway starts whenever you log in: ${service.install()}`);
@@ -722,7 +751,7 @@ async function updateCommand() {
   try {
     result = await require('./update').checkAndInstall();
   } catch (err) {
-    say(`couldn't update: ${err.message}. You're on ${require('../package.json').version}.`);
+    say(`couldn't update: ${causes.plain(err, 'GitHub').replace(/\.$/, '')}. You're still on ${require('../package.json').version}.`);
     return 1;
   }
   if (!result.updated) {
@@ -745,16 +774,18 @@ async function updateCommand() {
 
 function removeData() {
   keystore.removeMasterKey();
-  for (const file of [paths.VAULT, paths.CONFIG, paths.STATE, paths.SERVER, paths.DESKTOP_CONFIG, paths.LOG, `${paths.LOG}.1`, paths.GATEWAY_LOG]) {
+  const own = ['claude-version.json', 'clients.json', 'codex.json', 'imports.json', 'imports-seen.json', 'merges.json'].map((name) => path.join(paths.HOME, name));
+  for (const file of [paths.VAULT, paths.CONFIG, paths.STATE, paths.SERVER, paths.SSH_STATUS, paths.DESKTOP_CONFIG, paths.LOG, `${paths.LOG}.1`, paths.GATEWAY_LOG, ...own]) {
     fs.rmSync(file, { force: true });
   }
-  fs.rmSync(paths.PROFILES, { recursive: true, force: true });
+  for (const dir of [paths.PROFILES, ...['run', 'bridge', 'shims'].map((name) => path.join(paths.HOME, name))]) fs.rmSync(dir, { recursive: true, force: true });
 }
 
 async function uninstall(args = []) {
   const purge = args.includes('--purge');
   service.uninstall();
   out('- The gateway is stopped and no longer starts at login.');
+  if (await require('./native').remove()) out('- The notch, the taskbar widget and the app window are closed and deleted.');
   shell.uninstall();
   out('- Plain `claude` runs Claude Code directly again (in new terminals).');
   if (clients.remove().ok) out('- Claude Code in the terminal, VS Code, and Cursor no longer uses the local gateway.');
@@ -779,7 +810,9 @@ async function uninstall(args = []) {
   }
   // Installed by install.sh / install.ps1: remove the app and its launcher too.
   const appDir = path.join(paths.HOME, 'app');
-  if (paths.APP_SCRIPT.startsWith(appDir + path.sep)) {
+  // The Node.js the installer brought. It's running this very command.
+  const runtime = path.join(paths.HOME, 'runtime');
+  if (paths.installed()) {
     if (process.platform === 'win32') {
       const binDir = path.join(paths.HOME, 'bin');
       try {
@@ -787,7 +820,7 @@ async function uninstall(args = []) {
       } catch {}
       // claude-nonstop.cmd is still running this command, and cmd.exe complains if the file
       // disappears under it, so the folders are removed a moment after this process exits.
-      const line = `ping -n 3 127.0.0.1 >nul & rmdir /s /q "${appDir}" & rmdir /s /q "${binDir}"${purge ? ` & rmdir "${paths.HOME}"` : ''}`;
+      const line = `ping -n 3 127.0.0.1 >nul & rmdir /s /q "${appDir}" & rmdir /s /q "${binDir}" & rmdir /s /q "${runtime}"${purge ? ` & rmdir "${paths.HOME}"` : ''}`;
       spawn(process.env.comspec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
         detached: true,
         stdio: 'ignore',
@@ -797,6 +830,7 @@ async function uninstall(args = []) {
     } else {
       fs.rmSync(path.join(os.homedir(), '.local', 'bin', 'claude-nonstop'), { force: true });
       fs.rmSync(appDir, { recursive: true, force: true });
+      fs.rmSync(runtime, { recursive: true, force: true });
     }
     out('- The claude-nonstop app is removed.');
   } else {
@@ -902,7 +936,7 @@ async function sessionsCommand([sub, ...rest] = []) {
         for (const s of list.slice(0, 8)) out(`      ${s.imported ? (s.imported.upToDate ? '✓' : '↻') : '·'} ${s.title}${s.repo ? `  (${s.repo.url})` : ''}`);
         if (list.length > 8) out(`      … and ${list.length - 8} more`);
       } catch (err) {
-        out(`  ${a.label}: ${err.message}`);
+        out(`  ${a.label}: ${causes.plain(err, 'Its cloud sessions')}`);
       }
     }
     out('');

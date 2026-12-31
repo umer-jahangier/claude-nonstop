@@ -1,0 +1,20 @@
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=icon.ico");
+    if std::env::var_os("CARGO_CFG_WINDOWS").is_some() {
+        // Sharp on every screen, UTF-8, and no other version of Windows' own controls.
+        let manifest = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="claude-nonstop.app" version="1.0.0.0"/>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application><supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/></application></compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
+    <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+  </windowsSettings></application>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
+</assembly>"#;
+        let mut r = winresource::WindowsResource::new();
+        r.set_icon("icon.ico").set_manifest(manifest).set("ProductName", "claude-nonstop").set("FileDescription", "claude-nonstop").set("OriginalFilename", "claude-nonstop-app.exe");
+        r.compile().expect("the icon goes into the program");
+    }
+}

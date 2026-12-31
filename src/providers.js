@@ -29,6 +29,19 @@ const number = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
+// Whether a refusal came from something on the way (a company proxy, a firewall, a Wi-Fi sign-in
+// page) and not from the service, which always answers in JSON.
+const fromTheNetwork = (status, body) => {
+  if (status === 407 || status === 511) return true;
+  if (status !== 403) return false;
+  try {
+    JSON.parse(String(body));
+    return false;
+  } catch {
+    return Boolean(String(body).trim());
+  }
+};
+
 // One usage window out of Codex's rate-limit headers: percent used and when it resets.
 function codexWindow(headers, prefix) {
   const pct = number(headers[`${prefix}-used-percent`]);
@@ -65,10 +78,20 @@ const anthropic = {
   // Where a request for this line goes, and the headers that identify it.
   keyTarget: (cfg, path) => `${cfg.upstream}${path}`,
   keyHeaders: (key) => ({ 'x-api-key': key }),
-  // What one answer means for an API key.
+  // What one answer means for an API key:
+  //   'ok'       the key works
+  //   'used-up'  it's out of credit, or past a limit set for it: move to the next key. It's
+  //              tried again after the cooldown, in case you topped it up.
+  //   'refused'  the service doesn't accept it (deleted, replaced, or not allowed): the same,
+  //              but adding credit wouldn't help.
+  //   'keep'     the problem isn't this key (a malformed request, the service overloaded, no
+  //              connection): stay on it, because another key wouldn't help. A 429 is one of
+  //              these: Claude Code retries it by itself, and keys of one organization share
+  //              one rate limit.
   classify(status, body) {
     if (status >= 200 && status < 300) return 'ok';
-    if (status === 401 || status === 402 || status === 403) return 'used-up';
+    if (status === 402) return 'used-up';
+    if (status === 401 || status === 403) return fromTheNetwork(status, body) ? 'keep' : 'refused';
     if (status === 400) return /credit balance|usage limit|spend limit/i.test(String(body)) ? 'used-up' : 'keep';
     return 'keep';
   },
@@ -130,7 +153,8 @@ const openai = {
   },
   classify(status, body) {
     if (status >= 200 && status < 300) return 'ok';
-    if (status === 401 || status === 402 || status === 403) return 'used-up';
+    if (status === 402) return 'used-up';
+    if (status === 401 || status === 403) return fromTheNetwork(status, body) ? 'keep' : 'refused';
     if (status === 429) return /insufficient_quota|billing|exceeded your current quota/i.test(String(body)) ? 'used-up' : 'keep';
     return 'keep';
   },
@@ -192,8 +216,8 @@ const gemini = {
   classify(status, body) {
     const b = String(body);
     if (status >= 200 && status < 300) return 'ok';
-    if (status === 401 || status === 403) return 'used-up';
-    if (status === 400) return /API_KEY_INVALID|API key not valid|API key expired/i.test(b) ? 'used-up' : 'keep';
+    if (status === 401 || status === 403) return fromTheNetwork(status, b) ? 'keep' : 'refused';
+    if (status === 400) return /API_KEY_INVALID|API key not valid|API key expired/i.test(b) ? 'refused' : 'keep';
     // A daily quota or a model the key's tier gets none of; a per-minute limit passes.
     if (status === 429) return gemini.isQuota(b) ? 'used-up' : 'keep';
     return 'keep';
@@ -215,6 +239,16 @@ const gemini = {
     return /per ?day|PerDay|limit: 0|exhausted your capacity|quota will reset|billing|exceeded your current quota/i.test(b);
   },
   isLimit: (status, body) => status === 429 && gemini.isQuota(body),
+  // When a used-up quota renews (ms), out of Google's error details: "quotaResetTimeStamp", or
+  // the retry delay ("7200s"). Null when it doesn't say.
+  quotaEnds: (body, now = Date.now()) => {
+    const b = String(body);
+    const at = /"quotaResetTimeStamp"\s*:\s*"([^"]+)"/.exec(b);
+    if (at && Date.parse(at[1]) > now) return Date.parse(at[1]);
+    const wait = /"(?:retryDelay|quotaResetDelay)"\s*:\s*"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)(?:\.\d+)?s)?"/.exec(b);
+    const seconds = wait ? Number(wait[1] || 0) * 3600 + Number(wait[2] || 0) * 60 + Number(wait[3] || 0) : 0;
+    return seconds > 60 ? now + seconds * 1000 : null;
+  },
   // Whether a refusal means the line doesn't serve that model (so another one is tried).
   isModelRefusal: (status, body) => (status === 400 || status === 403 || status === 404) && /model|not found|not supported|NOT_FOUND|preview/i.test(String(body)) && !/API key/i.test(String(body)) && !gemini.isThinkingRefusal(status, body),
   // Whether a refusal is of the thinking level only ("Thinking level XHIGH is not supported for
@@ -245,4 +279,4 @@ function providerForKey(key) {
 // were two.
 const of = (item) => byId(item && item.provider);
 
-module.exports = { anthropic, openai, gemini, PROVIDERS, byId, of, providerForKey, CODEX_VERSION, codexUserAgent };
+module.exports = { fromTheNetwork, anthropic, openai, gemini, PROVIDERS, byId, of, providerForKey, CODEX_VERSION, codexUserAgent };

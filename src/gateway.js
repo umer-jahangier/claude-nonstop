@@ -20,13 +20,17 @@
 // names its keys (x-claude-nonstop-keys), and a request already signed in to a Claude.ai
 // account (a subscription token as its bearer) passes straight through to Anthropic.
 
+//
+// When a service can't be reached, the request waits here and goes out the moment the
+// connection is back (link.js). When no line can answer, every line has a cause, and the
+// answer says what they are (causes.js). native/spec/connection.md has the whole behaviour.
+
 const crypto = require('crypto');
-const http = require('http');
-const https = require('https');
 const providers = require('./providers');
 const translate = require('./translate');
 const relay = require('./relay');
 const events = require('./events');
+const live = require('./live');
 const state = require('./state');
 const accounts = require('./accounts');
 const usage = require('./usage');
@@ -34,6 +38,9 @@ const openaiAuth = require('./openai-auth');
 const chatgptModels = require('./chatgpt-models');
 const googleAuth = require('./google-auth');
 const bridge = require('./bridge');
+const causesOf = require('./causes');
+const link = require('./link');
+const { forward } = require('./transport');
 const { log } = require('./files');
 
 // Logged once, the first time a Google-account request goes out through the Antigravity bridge.
@@ -73,10 +80,23 @@ const DROP_PASSTHROUGH = new Set([
 const DROP_RESPONSE = new Set([
   'connection', 'keep-alive', 'transfer-encoding', 'content-length',
 ]);
-const agents = {
-  'http:': new http.Agent({ keepAlive: true }),
-  'https:': new https.Agent({ keepAlive: true }),
-};
+
+// How long a request may wait for the connection to come back before it's answered, by client.
+// Each is well under what the client itself allows without an answer, checked on 2026-12-29:
+//   Claude Code   gives up after 5 minutes behind a custom gateway, then sends it again up to 10
+//                 times (code.claude.com/docs/en/network-config and /errors). The Claude desktop
+//                 app's sessions are Claude Code too.
+//   Codex         stream_idle_timeout_ms, 5 minutes, covers the wait for an answer as well
+//                 (codex-rs/codex-api/src/endpoint/session.rs), and it sends 5xx again.
+//   other tools   Cursor and tools like it often come through a tunnel, and those give up after
+//                 about 100 seconds.
+//   a short one   the desktop app's connection test: somebody is looking at it.
+const HOLD_MS = { claude: 240000, codex: 240000, openai: 90000, test: 30000 };
+function holdMs(req, client, stream) {
+  if (process.env.CLAUDE_NONSTOP_HOLD_MS) return Number(process.env.CLAUDE_NONSTOP_HOLD_MS);
+  if (client === 'claude' && !stream && !/claude-cli|claude-code/i.test(String(req.headers['user-agent'] || ''))) return HOLD_MS.test;
+  return HOLD_MS[client] || HOLD_MS.openai;
+}
 
 function keysFor(req, cfg, all) {
   const order = relay.keyOrder(cfg, all);
@@ -474,9 +494,11 @@ function asResponsesBody(json, model, { chatgpt }) {
 // A Claude.ai sign-in good for at least another minute.
 const fresh = (creds) => Boolean(creds && (!creds.expiresAt || creds.expiresAt > Date.now() + 60000));
 
-const limitedRecently = (account, cfg) => {
-  const recent = state.load().accounts[account.id];
-  return recent && !recent.ok && (accounts.isLimitReason(recent.reason) || accounts.isBlockedReason(recent.reason)) && Date.now() - recent.at < cfg.accountRecheckMinutes * 60000 ? recent.reason : null;
+// Seen at its limit, or refused, a short while ago. Signing in again (outside claude-nonstop,
+// say) ends a refusal.
+const setAside = (account, cfg) => {
+  const aside = accounts.setAside(account, cfg);
+  return aside && aside.kind === 'signed-out' && usage.credentialsChangedAt(account) > aside.at ? null : aside;
 };
 
 // An account's sign-in token, renewed first when it has expired. The gateway only reads
@@ -486,63 +508,59 @@ const limitedRecently = (account, cfg) => {
 // account, which renews the token the normal way, and reads it again.
 // evenIfLimited: for work that spends none of the account's usage (reading its cloud
 // sessions, say), an account at its limit still hands out its token.
+// Without a token, `why` is for the log and `cause` says what it means (causes.js).
 async function claudeToken(account, cfg, { evenIfLimited = false } = {}) {
-  const limited = !evenIfLimited && limitedRecently(account, cfg);
-  if (limited) return { token: null, why: limited };
+  const no = (why, cause) => ({ token: null, why, cause });
+  const limited = !evenIfLimited && setAside(account, cfg);
+  if (limited) return no(limited.reason, causesOf.fromAccount(account, limited));
   let creds = usage.readCredentials(account);
-  if (!creds) return { token: null, why: 'no sign-in token found' };
+  if (!creds) return no('no sign-in token found', causesOf.fromAccount(account, { reason: 'not signed in' }));
   if (!fresh(creds)) {
+    // Renewing needs the connection, and starts Claude Code: not worth it while there is none.
+    const origin = originOf(cfg.upstream);
+    const { ok, error } = await link.check(origin);
+    if (!ok) return no(`sign-in token expired, and ${origin} can't be reached to renew it`, connectionCause(account, origin, error));
     log(`gateway: ${account.label}: sign-in token expired, renewing it`);
-    await require('./checks').account(account);
-    const nowLimited = !evenIfLimited && limitedRecently(account, cfg);
-    if (nowLimited) return { token: null, why: nowLimited };
+    const checked = await require('./checks').account(account);
+    const nowLimited = !evenIfLimited && setAside(account, cfg);
+    if (nowLimited) return no(nowLimited.reason, causesOf.fromAccount(account, nowLimited));
     creds = usage.readCredentials(account);
-    if (!fresh(creds)) return { token: null, why: 'sign-in token expired and could not be renewed (sign in to this account again)' };
+    if (!fresh(creds)) {
+      if (checked && !checked.ok && checked.kind === 'connection') return no(`sign-in token expired, and the connection failed while renewing it (${checked.reason})`, connectionCause(account, origin));
+      if (checked && !checked.ok && checked.kind === 'server') return no(`sign-in token expired, and couldn't be renewed (${checked.reason})`, causesOf.fromAccount(account, checked));
+      return no('sign-in token expired and could not be renewed (sign in to this account again)', causesOf.fromAccount(account, { reason: 'not signed in' }));
+    }
   }
   return { token: creds.token, why: '' };
 }
 
-// Keeps every Claude.ai sign-in alive: one about to expire is renewed through Claude Code's
-// one-word usage check, so a request never waits for it and no account needs signing in
-// again. Paused accounts and accounts at their limit are kept alive too: Claude Code renews
-// the sign-in before it asks, even when the answer is a limit. Nothing is spent on a
-// sign-in that still has time left, so each account costs about one tiny request per
-// sign-in lifetime (a few a day). ChatGPT sign-ins renew themselves (openai-auth.js).
-async function renewExpiring(cfg) {
-  for (const account of cfg.accounts) {
-    if ((account.provider || 'anthropic') !== 'anthropic') continue;
-    const creds = usage.readCredentials(account);
-    if (creds && creds.expiresAt && creds.expiresAt < Date.now() + 10 * 60000) {
-      log(`gateway: ${account.label}: sign-in token expires soon, renewing it`);
-      await require('./checks').account(account);
-    }
-  }
+// The cause of a line that couldn't be reached.
+const connectionCause = (item, origin, error = null) => ({ kind: 'connection', label: item.label, id: item.id, provider: providers.of(item).name, origin, error });
+
+// The cause of a ChatGPT or Google sign-in that couldn't be renewed. Only a refusal is the
+// account's fault: a connection that failed, or a service in trouble, isn't.
+function renewalCause(item, err) {
+  if (err.offline) return connectionCause(item, err.origin, err);
+  if (err.status >= 500) return causesOf.fromAccount(item, { reason: `HTTP ${err.status}` });
+  if (err.code === 'invalid_grant' || [400, 401, 403].includes(err.status) || /no sign-in saved|sign in to it again/i.test(err.message)) return causesOf.fromAccount(item, { reason: 'sign-in refused' });
+  return { ...causesOf.fromAccount(item, { reason: '' }), kind: 'other', detail: err.message };
 }
 
 // A Google account the gateway can use right now: its sign-in and Code Assist project.
-async function geminiCredentials(account, cfg) {
-  const recent = state.load().accounts[account.id];
-  if (recent && !recent.ok && accounts.isLimitReason(recent.reason) && Date.now() - recent.at < cfg.accountRecheckMinutes * 60000) return { creds: null, why: recent.reason };
-  try {
-    const creds = await googleAuth.current(account.id);
-    return creds ? { creds, why: '' } : { creds: null, why: 'not signed in' };
-  } catch (err) {
-    return { creds: null, why: `sign-in could not be renewed: ${err.message}` };
-  }
-}
+const geminiCredentials = (account, cfg) => vaultCredentials(account, cfg, googleAuth);
 
 // A ChatGPT account the gateway can use right now, with a sign-in good for a while.
-async function chatgptCredentials(account, cfg) {
-  const recent = state.load().accounts[account.id];
-  if (recent && !recent.ok && accounts.isLimitReason(recent.reason) && Date.now() - recent.at < cfg.accountRecheckMinutes * 60000) {
-    return { creds: null, why: recent.reason };
-  }
+const chatgptCredentials = (account, cfg) => vaultCredentials(account, cfg, openaiAuth);
+
+async function vaultCredentials(account, cfg, auth) {
+  const aside = accounts.setAside(account, cfg);
+  if (aside && aside.kind === 'limit') return { creds: null, why: aside.reason, cause: causesOf.fromAccount(account, aside) };
   try {
-    const creds = await openaiAuth.current(account.id);
-    if (!creds) return { creds: null, why: 'not signed in' };
+    const creds = await auth.current(account.id);
+    if (!creds) return { creds: null, why: 'not signed in', cause: causesOf.fromAccount(account, { reason: 'not signed in' }) };
     return { creds, why: '' };
   } catch (err) {
-    return { creds: null, why: `sign-in could not be renewed: ${err.message}` };
+    return { creds: null, why: `sign-in could not be renewed: ${err.message}`, cause: renewalCause(account, err) };
   }
 }
 
@@ -567,71 +585,171 @@ function responseHeaders(headers, length) {
   return out;
 }
 
-function forward(url, method, body, headers) {
-  return new Promise((resolve) => {
-    let target;
-    try {
-      target = new URL(url);
-    } catch (error) {
-      resolve({ error });
-      return;
-    }
-    const lib = target.protocol === 'https:' ? https :
-      target.protocol === 'http:' ? http : null;
-    if (!lib) {
-      resolve({ error: new Error(`Unsupported protocol: ${target.protocol}`) });
-      return;
-    }
-    let settled = false;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-    const upstream = lib.request(target, { method, headers, agent: agents[target.protocol] }, (res) => finish({ res, upstream }));
-    upstream.on('error', (error) => finish({ error }));
-    upstream.end(body.length ? body : undefined);
+// Aborts when the client goes away before it has its whole answer.
+function leaving(res) {
+  const ctl = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) ctl.abort();
   });
+  return ctl.signal;
+}
+
+const originOf = (url) => new URL(url).origin;
+
+// Tells the client why no line could answer, in its own format. `found` is what link.js found
+// out about the connection, when that was the problem.
+let lastSaid = null;
+function giveUp(res, inbound, causes, { found = null, empty = null } = {}) {
+  const r = causesOf.reply(causes, { link: found, empty });
+  log(`gateway: no line could answer (${causes.map((c) => `${c.label}: ${c.kind}`).join(', ') || 'none in use'}); answering ${r.status}`);
+  // For the page and the notch: everything is out. Said once, until something changes.
+  if (!causes.some((c) => ['connection', 'network', 'server', 'busy'].includes(c.kind)) && lastSaid !== r.message) {
+    lastSaid = r.message;
+    events.emit('exhausted', { message: r.message, until: r.resetsAt || null });
+  }
+  if (res.destroyed || res.headersSent) return;
+  for (const [name, value] of Object.entries(r.headers)) res.setHeader(name, value);
+  const body = translate.errorBody(inbound || 'messages', r.type, r.message);
+  // Codex shows its own text for a plain 429; for this kind it shows ours (codex-api/src/api_bridge.rs).
+  if (inbound === 'responses' && r.status === 429 && causes.some((c) => c.kind === 'limit')) {
+    Object.assign(body.error, { type: 'usage_limit_reached', code: 'spend_limit_reached', ...(r.resetsAt ? { resets_at: Math.round(r.resetsAt / 1000) } : {}) });
+  }
+  sendJson(res, r.status, body);
+}
+
+// Sends a request until it's answered, waiting while the services it needs can't be reached.
+// `attempt` tries it once and returns { sent: true }, or { causes } saying why it wasn't. It
+// gets a signal that aborts when the client goes away.
+async function sendOrWait(res, inbound, { ms, attempt, empty }) {
+  const until = Date.now() + ms;
+  const left = leaving(res);
+  let found = null;
+  for (let again = 0; ; again++) {
+    const { sent, causes } = await attempt(left);
+    if (sent || left.aborted) return;
+    const cut = causes.filter((c) => c.kind === 'connection');
+    if (!cut.length) {
+      giveUp(res, inbound, causes, { empty });
+      return;
+    }
+    const origins = [...new Set(cut.map((c) => c.origin))];
+    const lost = async () => (found = await link.lost(origins, cut[0].provider, cut[0].error));
+    // A blink of the connection isn't worth a word.
+    const say = again ? null : setTimeout(lost, Math.min(1500, ms / 4));
+    const how = Date.now() >= until ? 'timeout' : await link.hold({ origins, ms: until - Date.now(), signal: left, again });
+    clearTimeout(say);
+    if (how === 'back') {
+      log('gateway: the connection is back; sending the request again');
+      continue;
+    }
+    if (how === 'gone') {
+      log('gateway: the client stopped waiting for the connection');
+      return;
+    }
+    if (!found || Date.now() - until < 0) await lost();
+    giveUp(res, inbound, causes, { found });
+    return;
+  }
 }
 
 // A request on a Claude.ai sign-in, sent to Anthropic exactly as it came and answered as is.
 async function passthrough(cfg, req, res, body) {
-  const { res: upRes, upstream, error } = await forward(`${cfg.upstream}${req.url}`, req.method, body, passthroughHeaders(req.headers, body.length));
-  if (error) {
-    log(`gateway: upstream connection failed: ${error.message}`);
-    if (!res.destroyed && !res.headersSent) {
-      sendError(res, 502, 'api_error',
-        `claude-nonstop gateway could not reach ${cfg.upstream}: ${error.message}`);
+  const origin = originOf(cfg.upstream);
+  const stream = /"stream"\s*:\s*true/.test(body.subarray(0, 4096).toString('latin1')) || /"stream"\s*:\s*true/.test(body.subarray(-4096).toString('latin1'));
+  const attempt = async (signal) => {
+    const away = (error) => ({ causes: [{ kind: 'connection', label: 'Claude.ai', provider: 'Anthropic', origin, error }] });
+    const { res: upRes, upstream, error } = await forward(`${cfg.upstream}${req.url}`, req.method, body, passthroughHeaders(req.headers, body.length), { stream, signal });
+    if (signal.aborted) return { sent: true };
+    if (error) {
+      log(`gateway: upstream connection failed: ${error.message}`);
+      return away(error);
     }
-    return;
-  }
-  log(`gateway: Claude.ai account request passed through (HTTP ${upRes.statusCode})`);
-  pipe(res, upRes, upstream);
+    log(`gateway: Claude.ai account request passed through (HTTP ${upRes.statusCode})`);
+    return (await pipe(res, upRes, upstream)) === 'again' ? away(null) : { sent: true };
+  };
+  await sendOrWait(res, 'messages', { ms: /count_tokens/.test(req.url) ? 0 : holdMs(req, 'claude', stream), attempt });
 }
 
-function pipe(res, upRes, upstream) {
-  if (res.destroyed || res.headersSent) {
-    upstream.destroy();
-    return;
-  }
-  res.writeHead(upRes.statusCode, responseHeaders(upRes.headers));
-  upRes.pipe(res);
-  res.on('close', () => {
-    if (!res.writableFinished) upstream.destroy();
+// Ends the client's connection without the end of the reply, so it can tell that the reply was
+// cut off. What was already written still goes out.
+function cutOff(res) {
+  if (res.socket && !res.socket.destroyed) res.socket.destroySoon();
+  else res.destroy();
+}
+
+// Passes an answer on as it comes. Resolves:
+//   'done'   the client has all of it
+//   'gone'   the client left
+//   'cut'    the connection to the service died partway; the client's was closed to say so
+//   'again'  it died before the client had anything, so the request can be sent again
+function pipe(res, upRes, upstream, flight = null) {
+  return new Promise((resolve) => {
+    if (res.destroyed || res.headersSent) {
+      upstream.destroy();
+      resolve('gone');
+      return;
+    }
+    let started = false;
+    let over = false;
+    const end = (how) => {
+      if (over) return false;
+      over = true;
+      resolve(how);
+      return true;
+    };
+    const start = () => {
+      if (started) return;
+      started = true;
+      res.writeHead(upRes.statusCode, responseHeaders(upRes.headers));
+    };
+    const broke = () => {
+      if (!end(started ? 'cut' : 'again')) return;
+      upstream.destroy();
+      if (!started) return;
+      log('gateway: the connection was lost partway through a reply; the client was told by closing its connection');
+      cutOff(res);
+    };
+    upRes.on('data', (chunk) => {
+      if (over) return;
+      start();
+      if (flight) flight.chunk(chunk);
+      if (!res.write(chunk)) {
+        upRes.pause();
+        res.once('drain', () => upRes.resume());
+      }
+    });
+    upRes.on('end', () => {
+      if (upRes.complete === false) {
+        broke();
+        return;
+      }
+      if (over) return;
+      start();
+      res.end();
+      end('done');
+    });
+    upRes.on('error', broke);
+    upRes.on('close', () => {
+      if (!upRes.readableEnded) broke();
+    });
+    res.on('close', () => {
+      if (res.writableFinished) return;
+      end('gone');
+      upstream.destroy();
+    });
   });
 }
 
-// Hands an upstream answer to the client in the client's own format. Same format and the
+const unreadable = (service) => `${service} sent an answer that couldn't be read. Try again in a moment.`;
+
+// Hands a service's answer to the client in the client's own format. Same format and the
 // same streaming either side: the bytes go through untouched. Otherwise the answer is read
-// (whole, or event by event) and written again as the client asked.
-function deliver(res, upRes, upstream, { inbound, wire, clientStream, upstreamStream, model, includeUsage, toolKinds = {} }) {
-  if (inbound === wire && clientStream === upstreamStream) {
-    pipe(res, upRes, upstream);
-    return;
-  }
+// (whole, or event by event) and written again as the client asked. Resolves like pipe().
+async function deliver(res, upRes, upstream, { inbound, wire, clientStream, upstreamStream, model, includeUsage, toolKinds = {}, service = 'The service', flight = null }) {
+  if (inbound === wire && clientStream === upstreamStream) return pipe(res, upRes, upstream, flight);
   if (res.destroyed || res.headersSent) {
     upstream.destroy();
-    return;
+    return 'gone';
   }
   res.on('close', () => {
     if (!res.writableFinished) upstream.destroy();
@@ -641,64 +759,89 @@ function deliver(res, upRes, upstream, { inbound, wire, clientStream, upstreamSt
   if (requestId) headers['request-id'] = String(requestId);
   if (!upstreamStream) {
     // A whole answer came back; the client gets it whole or as a stream of its own format.
-    readBody(upRes, MAX_BODY).then((buf) => {
-      const json = parseJson(buf);
-      if (!json) {
-        sendError(res, 502, 'api_error', 'claude-nonstop gateway: the answer could not be read.', inbound);
-        return;
-      }
-      const answer = translate.readAnswer(wire, json);
-      if (!clientStream) {
-        sendJson(res, 200, translate.writeAnswer(inbound, answer, { model, toolKinds }));
-        return;
-      }
-      res.writeHead(200, { ...headers, 'content-type': 'text/event-stream; charset=utf-8' });
-      const write = translate.streamWriter(inbound, { model, includeUsage, toolKinds });
-      for (const event of translate.ir.eventsOf(answer)) res.write(write(event));
-      res.end();
-    }).catch(() => {
-      if (!res.headersSent) sendError(res, 502, 'api_error', 'claude-nonstop gateway: the answer could not be read.', inbound);
-      else res.end();
-    });
-    return;
-  }
-  const read = translate.streamReader(wire);
-  if (clientStream) {
+    let buf;
+    try {
+      buf = await readBody(upRes, MAX_BODY);
+    } catch (err) {
+      if (res.destroyed) return 'gone';
+      if (err.message !== 'too large') return 'again';
+      sendError(res, 502, 'api_error', unreadable(service), inbound);
+      return 'done';
+    }
+    const json = parseJson(buf);
+    let answer;
+    try {
+      answer = json && translate.readAnswer(wire, json);
+    } catch {}
+    if (!answer) {
+      sendError(res, 502, 'api_error', unreadable(service), inbound);
+      return 'done';
+    }
+    if (!clientStream) {
+      sendJson(res, 200, translate.writeAnswer(inbound, answer, { model, toolKinds }));
+      return 'done';
+    }
     res.writeHead(200, { ...headers, 'content-type': 'text/event-stream; charset=utf-8' });
     const write = translate.streamWriter(inbound, { model, includeUsage, toolKinds });
-    let stopped = false;
-    upRes.on('data', (chunk) => {
-      for (const event of read(chunk)) {
-        if (event.type === 'stop' || event.type === 'error') stopped = true;
-        res.write(write(event));
-      }
-    });
-    upRes.on('end', () => {
-      if (!stopped) res.write(write({ type: 'stop', stopReason: 'end_turn' }));
-      res.end();
-    });
-    upRes.on('error', () => {
-      if (!stopped) res.write(write({ type: 'error', message: 'the upstream stream ended early' }));
-      res.end();
-    });
-    return;
+    for (const event of translate.ir.eventsOf(answer)) res.write(write(event));
+    res.end();
+    return 'done';
   }
-  // The client wanted the whole answer; the upstream only streams.
+  // Reads the service's stream to its end. True when it came to a proper end (the service said
+  // it was done, or what went wrong), false when it just broke off.
+  const read = translate.streamReader(wire);
+  const readAll = (take) =>
+    new Promise((resolve) => {
+      let ended = false;
+      upRes.on('data', (chunk) => {
+        for (const event of read(chunk)) {
+          if (event.type === 'stop' || event.type === 'error') ended = true;
+          if (flight && event.type === 'tool_start') flight.tool();
+          take(event);
+        }
+      });
+      upRes.on('end', () => resolve(ended));
+      upRes.on('error', () => resolve(ended));
+      upRes.on('close', () => resolve(ended));
+    });
+  if (clientStream) {
+    let write = null;
+    const ended = await readAll((event) => {
+      if (!write) {
+        // Not before there's something to pass on: until then the request could be sent again.
+        write = translate.streamWriter(inbound, { model, includeUsage, toolKinds });
+        res.writeHead(200, { ...headers, 'content-type': 'text/event-stream; charset=utf-8' });
+      }
+      res.write(write(event));
+    });
+    if (res.destroyed) return 'gone';
+    if (ended) {
+      res.end();
+      return 'done';
+    }
+    if (!write) return 'again';
+    log('gateway: the connection was lost partway through a reply; the client was told by closing its connection');
+    cutOff(res);
+    return 'cut';
+  }
+  // The client wanted the whole answer; the service only streams. The client has nothing until
+  // it's complete, so one that broke off is asked for again.
   const collect = translate.ir.collector();
   collect.push({ type: 'start', id: null, model });
-  upRes.on('data', (chunk) => {
-    for (const event of read(chunk)) collect.push(event);
+  let stopped = false;
+  const ended = await readAll((event) => {
+    if (event.type === 'stop') stopped = true;
+    collect.push(event);
   });
-  const finish = () => {
-    const { answer, error } = collect.result();
-    if (error && !answer.content.length) {
-      sendError(res, 502, 'api_error', error.message, inbound);
-      return;
-    }
-    sendJson(res, 200, translate.writeAnswer(inbound, answer, { model, toolKinds }));
-  };
-  upRes.on('end', finish);
-  upRes.on('error', finish);
+  if (res.destroyed) return 'gone';
+  if (!ended) return 'again';
+  const { answer, error } = collect.result();
+  if (error && (!stopped || !answer.content.length)) {
+    sendError(res, 502, 'api_error', `${service}: ${error.message}`, inbound);
+    return 'done';
+  }
+  sendJson(res, 200, translate.writeAnswer(inbound, answer, { model, toolKinds }));
+  return 'done';
 }
 
 // --------------------------------------------------------------- the model list
@@ -789,37 +932,80 @@ async function handle(req, res, ctx) {
     return;
   }
   const clientStream = Boolean(json.stream);
-  const requested = String(json.model || '');
   const client = clientOf(req, inbound);
-  // How the client declared each tool, so the answer's tool calls go back the same way.
-  const toolKinds = inbound === 'responses' ? translate.FORMATS.responses.toolKinds(parsed) : {};
-
-  const lines = [];
-  const named = lineFor(req, cfg);
-  if (named) lines.push(...named);
-  else if (desktop) {
-    for (const group of relay.groups(cfg, vault.keys)) {
-      if (group.kind === 'account') lines.push({ kind: 'account', item: group.account });
-      else for (const key of group.keys) lines.push({ kind: 'key', item: key });
-    }
-  } else {
-    for (const key of keysFor(req, cfg, vault.keys)) lines.push({ kind: 'key', item: key });
+  const job = {
+    inbound,
+    json,
+    parsed,
+    body,
+    desktop,
+    client,
+    clientStream,
+    requested: String(json.model || ''),
+    // How the client declared each tool, so the answer's tool calls go back the same way.
+    toolKinds: inbound === 'responses' ? translate.FORMATS.responses.toolKinds(parsed) : {},
+  };
+  // For the notch: this client is busy until its request is answered. A request with tools is
+  // the conversation itself; one without is something small on the side.
+  job.flight = live.flight(req, { client, main: Boolean((parsed.tools || []).length) });
+  try {
+    await sendOrWait(res, inbound, {
+      ms: holdMs(req, client, clientStream),
+      attempt: (signal) => walk(req, res, ctx, job, signal),
+      empty: emptyReason(req, cfg, vault),
+    });
+  } finally {
+    job.flight.end({ ok: res.statusCode < 400 && res.writableEnded, left: !res.writableEnded && res.destroyed });
   }
+}
 
-  let attempted = 0;
-  // Seconds until an account refused only for a burst can be tried again.
-  let busy = 0;
-  let cooled = 0;
-  let lastError = '';
+// What to say when there was no line to try at all.
+function emptyReason(req, cfg, vault) {
+  const named = req.headers[LINE_HEADER] ? 'account' : req.headers[KEYS_HEADER] ? 'keys' : null;
+  return causesOf.nothingToUse({ named, any: cfg.accounts.length + vault.keys.length > 0 });
+}
+
+// The lines a request may go out on, in order, as they are now.
+function linesFor(req, cfg, vault, desktop) {
+  const named = lineFor(req, cfg);
+  if (named) return named;
+  if (!desktop) return keysFor(req, cfg, vault.keys).map((item) => ({ kind: 'key', item }));
+  return relay.groups(cfg, vault.keys).flatMap((group) => (group.kind === 'account' ? [{ kind: 'account', item: group.account }] : group.keys.map((item) => ({ kind: 'key', item }))));
+}
+
+// Tries a request once on each line until one answers. Resolves { sent: true }, or { causes }
+// with why each line couldn't.
+async function walk(req, res, ctx, job, signal) {
+  const { inbound, json, parsed, body, desktop, client, clientStream, requested, toolKinds } = job;
+  const { cfg, vault } = ctx.current();
+  const causes = [];
+  // Services that couldn't be reached on this walk. Their other lines aren't tried.
+  const away = new Set();
+  const sent = { sent: true };
+  const lose = (item, origin, error) => {
+    away.add(origin);
+    causes.push(connectionCause(item, origin, error));
+  };
+  const refuse = (cause) => {
+    if (cause.kind === 'connection') away.add(cause.origin);
+    causes.push(cause);
+  };
   const fail = (status, type, message) => {
     if (!res.destroyed && !res.headersSent) sendError(res, status, type, message, inbound);
+    return sent;
   };
+  const claudeOrigin = originOf(cfg.upstream);
 
-  for (const line of lines) {
+  for (const line of linesFor(req, cfg, vault, desktop)) {
     const { item } = line;
+    if (res.destroyed) return sent;
     if (line.kind === 'account' && (busyUntil.get(item.id) || 0) > Date.now()) {
-      busy = Math.max(busy, Math.ceil((busyUntil.get(item.id) - Date.now()) / 1000));
+      refuse({ ...causesOf.fromAccount(item, { reason: '' }), kind: 'busy', seconds: Math.ceil((busyUntil.get(item.id) - Date.now()) / 1000) });
       log(`gateway: ${item.label}: rate limited for a few seconds; trying the next line`);
+      continue;
+    }
+    if (providers.of(item).id === 'anthropic' && away.has(claudeOrigin)) {
+      lose(item, claudeOrigin);
       continue;
     }
     const provider = providers.of(item);
@@ -872,9 +1058,10 @@ async function handle(req, res, ctx) {
     // Whatever format it came in, a request to the Codex backend is shaped the same way.
     const chatgptBody = (m) => asResponsesBody(inbound === 'responses' ? lineReq.json : translate.writeRequest('responses', { ...lineReq.parsed, stream: true }, { model: m, store: false, stream: true, includeEncrypted: true }), m, { chatgpt: true });
     if (line.kind === 'account' && provider.id === 'anthropic') {
-      const { token: t, why } = await claudeToken(item, cfg);
+      const { token: t, why, cause } = await claudeToken(item, cfg);
       if (!t) {
         log(`gateway: ${label}: ${why}; trying the next line`);
+        refuse(cause);
         continue;
       }
       const messagesBody = sameFormat ? withoutForeignReasoning(lineReq.body, 'messages') : Buffer.from(JSON.stringify(translate.writeRequest('messages', lineReq.parsed, { model })));
@@ -885,6 +1072,7 @@ async function handle(req, res, ctx) {
       const r = await geminiCredentials(item, cfg);
       if (!r.creds) {
         log(`gateway: ${label}: ${r.why}; trying the next line`);
+        refuse(r.cause);
         continue;
       }
       creds = r.creds;
@@ -904,6 +1092,7 @@ async function handle(req, res, ctx) {
       const r = await chatgptCredentials(item, cfg);
       if (!r.creds) {
         log(`gateway: ${label}: ${r.why}; trying the next line`);
+        refuse(r.cause);
         continue;
       }
       creds = r.creds;
@@ -914,10 +1103,9 @@ async function handle(req, res, ctx) {
       headers = chatgptHeaders(creds, outBody.length);
     } else if (line.kind === 'key') {
       if (state.isCoolingDown(item.id, cfg.cooldownMinutes)) {
-        cooled++;
+        refuse(causesOf.fromKey(item, state.load().keys[item.id]));
         continue;
       }
-      attempted++;
       if (gemini) {
         geminiAuth = { key: item.key };
         outBody = geminiBody(geminiModel);
@@ -935,6 +1123,19 @@ async function handle(req, res, ctx) {
       }
     } else {
       continue;
+    }
+
+    // ---- the connection
+    const origin = originOf(url);
+    if (away.has(origin)) {
+      lose(item, origin);
+      continue;
+    }
+    // Another service can take over only when the one before really can't be reached: if it's
+    // back already, the request belongs there, so a blink never moves it to another line.
+    if (away.size) {
+      const looked = await Promise.all([...away].map((o) => link.check(o)));
+      if (looked.some((r) => r.ok)) return { causes };
     }
 
     // ---- send it, once more after renewing a ChatGPT sign-in that was refused
@@ -955,14 +1156,20 @@ async function handle(req, res, ctx) {
       }
       const r = viaBridge
         ? await bridge.forward(url, 'POST', outBody, headers, { gzipRequest: false })
-        : await forward(url, 'POST', outBody, headers);
+        : await forward(url, 'POST', outBody, headers, { stream: upstreamStream, signal });
+      if (signal.aborted) {
+        if (r.upstream) r.upstream.destroy();
+        log(`gateway: ${label}: the client left before the answer; the request was cancelled`);
+        return sent;
+      }
       if (r.error) {
         // This service can't be reached right now; another line may be on another one.
-        log(`gateway: ${label}: couldn't reach ${new URL(url).origin} (${r.error.message}); trying the next line`);
-        lastError = `couldn't reach ${new URL(url).origin}: ${r.error.message}`;
+        log(`gateway: ${label}: couldn't reach ${origin} (${r.error.message}); trying the next line`);
+        lose(item, origin, r.error);
         upRes = null;
         break;
       }
+      if (viaBridge) link.reached(origin);
       upRes = r.res;
       upstream = r.upstream;
       if (gemini && [400, 403, 404, 429].includes(upRes.statusCode)) {
@@ -989,12 +1196,9 @@ async function handle(req, res, ctx) {
           headers = geminiHeaders(geminiAuth, outBody.length);
           continue;
         }
-        if (line.kind === 'key' && provider.classify(upRes.statusCode, text) === 'used-up') {
-          const detail = providers.gemini.errorMessage(text);
-          lastError = detail;
-          state.recordKey(item.id, { verdict: 'used-up', status: upRes.statusCode, detail });
-          log(`gateway: API key "${label}" unavailable (HTTP ${upRes.statusCode}); trying next key`);
-          events.emit('switch', { keyId: item.id, label, status: upRes.statusCode, detail });
+        const verdict = line.kind === 'key' ? provider.classify(upRes.statusCode, text) : null;
+        if (verdict === 'used-up' || verdict === 'refused') {
+          setKeyAside(item, { verdict, status: upRes.statusCode, detail: providers.gemini.errorMessage(text) }, refuse);
           upRes = null;
           break;
         }
@@ -1021,36 +1225,31 @@ async function handle(req, res, ctx) {
         const detail = providers.gemini.errorMessage(text) || `HTTP ${upRes.statusCode}`;
         if (upRes.statusCode === 429) {
           if (line.kind === 'account' && quota429) {
-            state.recordAccount(item.id, { ok: false, reason: `usage limit reached: ${detail}` });
-            log(`gateway: ${label} unavailable (HTTP 429: ${detail}); trying the next line`);
-            events.emit('switch', { accountId: item.id, label, status: 429, detail });
+            setAccountAside(item, { status: 429, reason: `usage limit reached: ${detail}`, detail, until: providers.gemini.quotaEnds(text) }, refuse);
           } else if (line.kind === 'account') {
             // A per-minute limit or no capacity just now: this account sits out a few seconds.
-            const wait = Math.min(60, Math.max(5, Number(upRes.headers['retry-after']) || 10));
-            busyUntil.set(item.id, Date.now() + wait * 1000);
-            busy = Math.max(busy, wait);
+            refuse(restAccount(item, upRes.headers));
             log(`gateway: ${label}: rate limited for a few seconds (${detail}); trying the next line`);
           } else {
-            lastError = detail;
-            if (quota429) {
-              state.recordKey(item.id, { verdict: 'used-up', status: 429, detail });
-              events.emit('switch', { keyId: item.id, label, status: 429, detail });
-            }
             log(`gateway: API key "${label}" unavailable (HTTP 429: ${detail}); trying next key`);
+            refuse({ ...causesOf.fromKey(item, { verdict: 'keep', status: 429 }), kind: 'busy', seconds: Math.max(1, Math.min(60, Number(upRes.headers['retry-after']) || 10)) });
           }
+          upRes = null;
+          break;
+        }
+        if (upRes.statusCode === 403 && providers.fromTheNetwork(403, text)) {
+          log(`gateway: ${label}: something on the network answered 403 instead of ${origin}; trying the next line`);
+          refuse({ ...causesOf.fromAccount(item, { reason: '' }), kind: 'network' });
           upRes = null;
           break;
         }
         if (line.kind === 'account' && upRes.statusCode === 403) {
           // The account can't use Code Assist (its project or licence): the next line.
-          state.recordAccount(item.id, { ok: false, reason: `sign-in refused: ${detail}` });
-          log(`gateway: ${label} unavailable (HTTP 403: ${detail}); trying the next line`);
-          events.emit('switch', { accountId: item.id, label, status: 403, detail });
+          setAccountAside(item, { status: 403, reason: `sign-in refused: ${detail}`, detail, kind: 'blocked' }, refuse);
           upRes = null;
           break;
         }
-        fail(upRes.statusCode, upRes.statusCode === 400 ? 'invalid_request_error' : 'api_error', `${label}: ${detail}`);
-        return;
+        return fail(upRes.statusCode, upRes.statusCode === 400 ? 'invalid_request_error' : 'api_error', `${label}: ${detail}`);
       }
       if (gemini && line.kind === 'account' && upRes.statusCode === 401 && !refreshed) {
         refreshed = true;
@@ -1061,9 +1260,8 @@ async function handle(req, res, ctx) {
           headers = geminiHeaders(geminiAuth, outBody.length);
           continue;
         } catch (err) {
-          state.recordAccount(item.id, { ok: false, reason: `sign-in refused: ${err.message}` });
           log(`gateway: ${label}: Google sign-in refused and could not be renewed (${err.message}); trying the next line`);
-          events.emit('switch', { accountId: item.id, label, status: 401, detail: err.message });
+          refuseRenewal(item, err, refuse);
           upRes = null;
           break;
         }
@@ -1084,8 +1282,7 @@ async function handle(req, res, ctx) {
         }
         // Not a model problem, or nothing better to send: hand the answer on as it is.
         upstream.destroy();
-        fail(400, 'invalid_request_error', `${label}: ${provider.errorMessage(text) || text || 'HTTP 400'}`);
-        return;
+        return fail(400, 'invalid_request_error', `${label}: ${provider.errorMessage(text) || text || 'HTTP 400'}`);
       }
       if (chatgpt && upRes.statusCode === 401 && !refreshed) {
         refreshed = true;
@@ -1095,9 +1292,8 @@ async function handle(req, res, ctx) {
           headers = chatgptHeaders(creds, outBody.length);
           continue;
         } catch (err) {
-          state.recordAccount(item.id, { ok: false, reason: `sign-in refused: ${err.message}` });
           log(`gateway: ${label}: sign-in refused and could not be renewed (${err.message}); trying the next line`);
-          events.emit('switch', { accountId: item.id, label, status: 401, detail: err.message });
+          refuseRenewal(item, err, refuse);
           upRes = null;
         }
       }
@@ -1119,56 +1315,71 @@ async function handle(req, res, ctx) {
         : accounts.isLimitReason(detail) || /rejected/i.test(String(upRes.headers['anthropic-ratelimit-unified-status'] || '')));
       // "would exceed your account's rate limit" is a short burst refusal, not the plan
       // running out: that account is only skipped for this request and the next few seconds.
-      if (status === 429 && !limited) {
-        const wait = Math.min(60, Math.max(5, Number(upRes.headers['retry-after']) || 10));
-        busyUntil.set(item.id, Date.now() + wait * 1000);
-        busy = Math.max(busy, wait);
-      }
-      if (status !== 429 || limited) {
-        state.recordAccount(item.id, { ok: false, reason: limited ? `usage limit reached: ${detail}` : `sign-in refused: ${detail}` });
-      }
       if (chatgpt) recordChatgptUsage(item, upRes.headers);
-      log(`gateway: ${label} unavailable (HTTP ${status}: ${detail}); trying the next line`);
-      events.emit('switch', { ...ref, status, detail });
+      if (status === 429 && !limited) {
+        log(`gateway: ${label} unavailable (HTTP 429: ${detail}); trying the next line`);
+        refuse(restAccount(item, upRes.headers));
+        events.emit('switch', { ...ref, status, busy: true, text: causesOf.sentence(causes[causes.length - 1]) });
+      } else if (providers.fromTheNetwork(status, text)) {
+        log(`gateway: ${label}: something on the network answered ${status} instead of ${origin}; trying the next line`);
+        refuse({ ...causesOf.fromAccount(item, { reason: '' }), kind: 'network' });
+      } else if (limited) {
+        setAccountAside(item, { status, reason: `usage limit reached: ${detail}`, detail, until: limitEnd(provider, upRes.headers, text) }, refuse);
+      } else {
+        setAccountAside(item, { status, reason: `sign-in refused: ${detail}`, detail, kind: status === 403 ? 'blocked' : 'signed-out' }, refuse);
+      }
       continue;
+    }
+    if (status >= 500) {
+      // The service has problems of its own: no line of it would do better. The client gets
+      // the status as it was, and sends the request again by itself.
+      const text = (await readBody(upRes, MAX_ERROR_BODY).catch(() => Buffer.alloc(0))).toString('utf8');
+      log(`gateway: ${label}: ${provider.name} answered HTTP ${status} (${provider.errorMessage(text) || 'no message'})`);
+      events.emit('request', { ...ref, status, path: req.url });
+      if (res.destroyed || res.headersSent) return sent;
+      for (const name of ['retry-after', 'x-should-retry', 'request-id']) if (upRes.headers[name]) res.setHeader(name, upRes.headers[name]);
+      return fail(status, status === 529 ? 'overloaded_error' : 'api_error', causesOf.sentence({ kind: 'server', provider: provider.name, status }));
     }
     if (line.kind === 'key' && status >= 400) {
       const errBody = await readBody(upRes, MAX_ERROR_BODY).catch(() => Buffer.alloc(0));
       const text = errBody.toString('utf8');
-      if (provider.classify(status, text) === 'used-up') {
-        const detail = provider.errorMessage(text);
-        lastError = detail;
-        state.recordKey(item.id, { verdict: 'used-up', status, detail });
-        log(`gateway: API key "${label}" unavailable (HTTP ${status}); trying next key`);
-        events.emit('switch', { ...ref, status, detail });
+      const verdict = provider.classify(status, text);
+      if (verdict === 'used-up' || verdict === 'refused') {
+        setKeyAside(item, { verdict, status, detail: provider.errorMessage(text) }, refuse);
+        continue;
+      }
+      if (providers.fromTheNetwork(status, text)) {
+        log(`gateway: API key "${label}": something on the network answered ${status} instead of ${origin}; trying the next line`);
+        refuse({ ...causesOf.fromKey(item, { verdict: 'keep', status }), kind: 'network' });
         continue;
       }
       events.emit('request', { ...ref, status, path: req.url });
-      if (res.destroyed || res.headersSent) return;
+      if (res.destroyed || res.headersSent) return sent;
       // The error in the client's format, with the provider's message.
       if (inbound === wire) {
         res.writeHead(status, responseHeaders(upRes.headers, errBody.length));
         res.end(errBody);
       } else {
-        sendError(res, status, status === 400 ? 'invalid_request_error' : status === 429 ? 'rate_limit_error' : 'api_error', provider.errorMessage(text) || `HTTP ${status} from ${provider.name}`, inbound);
+        sendError(res, status, status === 400 ? 'invalid_request_error' : status === 429 ? 'rate_limit_error' : 'api_error', provider.errorMessage(text) || `${provider.name} refused the request (error ${status}).`, inbound);
       }
-      return;
+      return sent;
     }
     if (status >= 400) {
       // An account's other refusals (a malformed request, say) are the client's to see.
       const errBody = await readBody(upRes, MAX_ERROR_BODY).catch(() => Buffer.alloc(0));
       events.emit('request', { ...ref, status, path: req.url });
-      if (res.destroyed || res.headersSent) return;
+      if (res.destroyed || res.headersSent) return sent;
       if (inbound === wire) {
         res.writeHead(status, responseHeaders(upRes.headers, errBody.length));
         res.end(errBody);
       } else {
-        sendError(res, status, status === 400 ? 'invalid_request_error' : 'api_error', provider.errorMessage(errBody.toString('utf8')) || `HTTP ${status} from ${provider.name}`, inbound);
+        sendError(res, status, status === 400 ? 'invalid_request_error' : 'api_error', provider.errorMessage(errBody.toString('utf8')) || `${provider.name} refused the request (error ${status}).`, inbound);
       }
-      return;
+      return sent;
     }
 
     // ---- it answered
+    lastSaid = null;
     if (line.kind === 'account') {
       if (state.load().accounts[item.id]?.ok === false) state.recordAccount(item.id, { ok: true, reason: '' });
       ctx.noteAccountInUse(item, { desktop });
@@ -1179,32 +1390,66 @@ async function handle(req, res, ctx) {
     events.emit('request', { ...ref, status, path: req.url });
     const sentModel = gemini ? geminiModel : chatgpt ? chatgptModel : model;
     log(`gateway: ${inbound} request went out on ${line.kind === 'key' ? `API key "${label}"` : label}${sentModel !== requested ? ` as ${sentModel}` : ''} (HTTP ${status})`);
-    deliver(res, upRes, upstream, { inbound, wire, clientStream, upstreamStream, model: requested || model, includeUsage: Boolean(parsed.includeUsage), toolKinds });
-    return;
+    const how = await deliver(res, upRes, upstream, { inbound, wire, clientStream, upstreamStream, model: requested || model, includeUsage: Boolean(parsed.includeUsage), toolKinds, service: provider.name, flight: job.flight });
+    if (how !== 'again') return sent;
+    // The connection died before anything was passed on: the same line, once it's back.
+    log(`gateway: ${label}: the connection to ${origin} was lost before the reply; sending it again`);
+    return { causes: [...causes, connectionCause(item, origin)] };
   }
+  return { causes };
+}
 
-  if (busy) {
-    // Only a passing rate limit stood in the way: answer like the service does, so the client
-    // waits and retries by itself instead of stopping on a billing error.
-    log(`gateway: every line is busy or out; accounts rate limited for ${busy}s, asking the client to retry`);
-    if (!res.destroyed && !res.headersSent) {
-      res.setHeader('retry-after', String(busy));
-      sendError(res, 429, 'rate_limit_error', `claude-nonstop: your accounts are rate limited for a few seconds; retrying in ${busy}s.`, inbound);
-    }
-    return;
+// A key that can't be used for a while, remembered and said.
+function setKeyAside(item, check, refuse) {
+  state.recordKey(item.id, check);
+  const cause = causesOf.fromKey(item, check);
+  refuse(cause);
+  log(`gateway: API key "${item.label}" unavailable (HTTP ${check.status}: ${check.detail || 'no message'}); trying next key`);
+  events.emit('switch', { keyId: item.id, label: item.label, status: check.status, detail: check.detail, cause: cause.kind, text: causesOf.sentence(cause) });
+}
+
+// The same for an account at its limit, signed out or not allowed.
+function setAccountAside(item, { status, reason, detail, until = null, kind = null }, refuse) {
+  const ends = kind ? null : until || accounts.limitEnds(item, reason);
+  state.recordAccount(item.id, { ok: false, reason, ...(ends ? { until: ends } : {}) });
+  const cause = causesOf.fromAccount(item, { reason, until: ends });
+  if (kind && cause.kind !== 'blocked') Object.assign(cause, { kind, detail });
+  refuse(cause);
+  log(`gateway: ${item.label} unavailable (HTTP ${status}: ${detail}); trying the next line`);
+  events.emit('switch', { accountId: item.id, label: item.label, status, detail, cause: cause.kind, text: causesOf.sentence(cause) });
+}
+
+// An account asked too often sits out a few seconds.
+function restAccount(item, headers) {
+  const seconds = Math.min(60, Math.max(5, Number(headers['retry-after']) || 10));
+  busyUntil.set(item.id, Date.now() + seconds * 1000);
+  return { ...causesOf.fromAccount(item, { reason: '' }), kind: 'busy', seconds };
+}
+
+// A sign-in that was refused and couldn't be renewed. Remembered only when it's the account's
+// own problem, never because of the connection.
+function refuseRenewal(item, err, refuse) {
+  const cause = renewalCause(item, err);
+  if (cause.kind === 'signed-out' || cause.kind === 'other') setAccountAside(item, { status: 401, reason: `sign-in refused: ${err.message}`, detail: err.message, kind: 'signed-out' }, refuse);
+  else refuse(cause);
+}
+
+// When a limit that was just reached ends, from the service's own answer (ms), or null.
+function limitEnd(provider, headers, text) {
+  const seconds = (v) => (Number(v) > 0 ? Number(v) * 1000 : null);
+  if (provider.id === 'anthropic') return seconds(headers['anthropic-ratelimit-unified-reset']);
+  if (provider.id === 'openai') {
+    let e = {};
+    try {
+      e = JSON.parse(text).error || {};
+    } catch {}
+    if (seconds(e.resets_at)) return seconds(e.resets_at);
+    if (Number(e.resets_in_seconds) > 0) return Date.now() + Number(e.resets_in_seconds) * 1000;
+    const u = providers.openai.usageFromHeaders(headers) || {};
+    const full = [u.session, u.week].filter((w) => w && w.pct >= 100 && w.resetsAt > Date.now()).map((w) => w.resetsAt);
+    return full.length ? Math.max(...full) : null;
   }
-  events.emit('exhausted', {});
-  const reason = desktop
-    ? 'no subscription account has usage left and no API key has credit right now. Add an account or top up a key in the web UI, or sign in to Claude.ai in the desktop app.'
-    : named
-      ? `${named.length ? `${named[0].item.label} has no usage left right now` : 'that account is gone or paused'}.`
-      : !lines.length
-      ? 'no API key matched this session.'
-      : !attempted
-        ? `every API key is used up (${cooled} cooling down).`
-        : 'every API key is used up for this request.';
-  log(`gateway: request exhausted every line; attempted=${attempted}, coolingDown=${cooled}`);
-  fail(402, 'billing_error', `claude-nonstop: ${reason}` + (lastError ? ` Last upstream error: ${lastError}` : ''));
+  return provider.id === 'gemini' ? providers.gemini.quotaEnds(text) : null;
 }
 
 // Codex's rate-limit headers come with every answer from the Codex backend; they're this
@@ -1225,44 +1470,73 @@ function recordChatgptUsage(account, headers) {
 // A request on a path the gateway doesn't translate, sent as it came on the first Anthropic
 // line (an account for the desktop app, a key for everyone).
 async function rawAnthropic(req, res, ctx, body, desktop) {
+  // Claude Code estimates the count by itself when it can't be asked for, so counting never waits.
+  const ms = /\/count_tokens/.test(req.url) ? 0 : holdMs(req, 'claude', false);
+  const { cfg: now, vault: keysNow } = ctx.current();
+  const all = linesFor(req, now, keysNow, desktop);
+  const claude = all.filter((l) => providers.of(l.item).id === 'anthropic');
+  const empty = all.length && !claude.length ? 'This needs a Claude account or a Claude API key, and none is switched on. Add one in claude-nonstop.' : emptyReason(req, now, keysNow);
+  await sendOrWait(res, 'messages', { ms, attempt: (signal) => walkRaw(req, res, ctx, body, desktop, signal), empty });
+}
+
+async function walkRaw(req, res, ctx, body, desktop, signal) {
   const { cfg, vault } = ctx.current();
-  const lines = [];
-  if (desktop) {
-    for (const group of relay.groups(cfg, vault.keys)) {
-      if (group.kind === 'account') lines.push({ kind: 'account', item: group.account });
-      else for (const key of group.keys) lines.push({ kind: 'key', item: key });
-    }
-  } else {
-    for (const key of keysFor(req, cfg, vault.keys)) lines.push({ kind: 'key', item: key });
-  }
-  for (const line of lines.filter((l) => providers.of(l.item).id === 'anthropic')) {
+  const origin = originOf(cfg.upstream);
+  const causes = [];
+  for (const line of linesFor(req, cfg, vault, desktop).filter((l) => providers.of(l.item).id === 'anthropic')) {
     const { item } = line;
     let outBody;
     let headers;
     if (line.kind === 'account') {
-      const { token } = await claudeToken(item, cfg);
-      if (!token) continue;
+      const { token, cause } = await claudeToken(item, cfg);
+      if (!token) {
+        causes.push(cause);
+        if (cause.kind === 'connection') break;
+        continue;
+      }
       outBody = asClaudeCodeBody(body);
       headers = claudeAccountHeaders(req.headers, true, token, outBody.length);
     } else {
-      if (state.isCoolingDown(item.id, cfg.cooldownMinutes)) continue;
+      if (state.isCoolingDown(item.id, cfg.cooldownMinutes)) {
+        causes.push(causesOf.fromKey(item, state.load().keys[item.id]));
+        continue;
+      }
       outBody = asPlainApiBody(body);
       headers = claudeKeyHeaders(req.headers, true, item.key, outBody.length);
     }
-    const { res: upRes, upstream, error } = await forward(`${cfg.upstream}${req.url}`, req.method, outBody, headers);
+    const { res: upRes, upstream, error } = await forward(`${cfg.upstream}${req.url}`, req.method, outBody, headers, { signal });
+    if (signal.aborted) return { sent: true };
     if (error) {
-      log(`gateway: ${item.label}: couldn't reach ${cfg.upstream} (${error.message}); trying the next line`);
+      // Every line here is on the same service, so the others couldn't reach it either.
+      log(`gateway: ${item.label}: couldn't reach ${origin} (${error.message})`);
+      causes.push(connectionCause(item, origin, error));
+      break;
+    }
+    const status = upRes.statusCode;
+    if (status === 401 || status === 403 || (status === 429 && line.kind === 'account')) {
+      const text = (await readBody(upRes, MAX_ERROR_BODY).catch(() => Buffer.alloc(0))).toString('utf8');
+      const detail = providers.anthropic.errorMessage(text);
+      log(`gateway: ${item.label}: ${req.url.split('?')[0]} was refused (HTTP ${status}: ${detail || 'no message'})`);
+      if (providers.fromTheNetwork(status, text)) causes.push({ ...causesOf.fromAccount(item, { reason: '' }), kind: 'network' });
+      else if (line.kind === 'key') causes.push(causesOf.fromKey(item, { verdict: 'refused', status, detail }));
+      else if (status === 429) causes.push(accounts.isLimitReason(detail) ? causesOf.fromAccount(item, { reason: detail, until: limitEnd(providers.anthropic, upRes.headers, text) }) : { ...causesOf.fromAccount(item, { reason: '' }), kind: 'busy', seconds: Math.max(1, Math.min(60, Number(upRes.headers['retry-after']) || 10)) });
+      else causes.push(causesOf.fromAccount(item, { reason: `sign-in refused: ${detail}` }));
       continue;
     }
-    if (upRes.statusCode === 401 || upRes.statusCode === 403 || (upRes.statusCode === 429 && line.kind === 'account')) {
-      upstream.destroy();
-      continue;
-    }
-    log(`gateway: ${req.method} ${req.url.split('?')[0]} went out on ${item.label} (HTTP ${upRes.statusCode})`);
-    pipe(res, upRes, upstream);
-    return;
+    log(`gateway: ${req.method} ${req.url.split('?')[0]} went out on ${item.label} (HTTP ${status})`);
+    if ((await pipe(res, upRes, upstream)) !== 'again') return { sent: true };
+    causes.push(connectionCause(item, origin));
+    break;
   }
-  if (!res.destroyed && !res.headersSent) sendError(res, 402, 'billing_error', 'claude-nonstop: no Anthropic line could take this request.');
+  return { causes };
 }
 
-module.exports = { handle, claudeToken, renewExpiring, sameToken, sendError, readBody, isAccountToken, asPlainApiBody, asClaudeCodeBody, asSignInBody, clientOf, modelFor, KEYS_HEADER, LINE_HEADER };
+// For memory.js: which lines rest and until when, and what Gemini models refused.
+const remember = () => ({ busyUntil: [...busyUntil].filter(([, until]) => until > Date.now()), geminiLevelRefused: [...geminiLevelRefused], lastSaid });
+const recall = (m) => {
+  for (const [id, until] of m.busyUntil || []) if (until > Date.now()) busyUntil.set(id, until);
+  for (const x of m.geminiLevelRefused || []) geminiLevelRefused.add(x);
+  lastSaid = m.lastSaid || null;
+};
+
+module.exports = { remember, recall, handle, claudeToken, sameToken, sendError, readBody, isAccountToken, asPlainApiBody, asClaudeCodeBody, asSignInBody, clientOf, modelFor, KEYS_HEADER, LINE_HEADER };

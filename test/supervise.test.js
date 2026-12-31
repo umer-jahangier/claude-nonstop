@@ -71,6 +71,36 @@ test('your own --settings and hooks are kept alongside the session hooks', () =>
   assert.equal(args[2], 'hello');
 });
 
+test("the notch's events are asked for only where they work, and only as this Claude Code knows them", () => {
+  const cfg = { ...config.load(), port: 45999 };
+  const live = (version) => Object.entries(supervise.hookSettings(cfg, version)).filter(([, groups]) => groups.some((g) => g.hooks.some((h) => h.type === 'http'))).map(([event]) => event);
+  // An event it doesn't know stops an older Claude Code at every start, to complain about it.
+  assert.ok(!live([2, 1, 332]).includes('Interrupt'));
+  assert.ok(live([2, 1, 335]).includes('Interrupt'));
+  assert.deepEqual(live([2, 1, 100]), [], 'too old for any of them');
+  assert.ok(!live([2, 1, 335]).includes('SessionStart') && !live([2, 1, 335]).includes('MessageDisplay'));
+  const all = supervise.hookSettings(cfg, [2, 1, 335]);
+  const { hooks: [h] } = all.PreToolUse[0];
+  assert.deepEqual(h, { type: 'http', url: 'http://127.0.0.1:45999/hook', timeout: 2, headers: { Authorization: 'Bearer $CLAUDE_NONSTOP_HOOK_TOKEN', 'X-Session-Pid': '$CLAUDE_NONSTOP_PID' }, allowedEnvVars: ['CLAUDE_NONSTOP_HOOK_TOKEN', 'CLAUDE_NONSTOP_PID'] });
+  assert.ok(!JSON.stringify(all).includes('onFailure'), 'the notch can never stop Claude');
+  assert.equal(all.Stop.length, 2, "beside the supervisor's own");
+
+  // Where the person's settings wouldn't let them through, they're left out, and `status` says why.
+  const cwd = path.join(root, 'a project');
+  const settings = path.join(cwd, '.claude', 'settings.json');
+  fs.mkdirSync(path.dirname(settings), { recursive: true });
+  const off = (json) => {
+    fs.writeFileSync(settings, JSON.stringify(json));
+    return supervise.liveHooksOff(cfg, { cwd });
+  };
+  assert.equal(off({}), null);
+  assert.match(off({ allowedHttpHookUrls: ['https://hooks.example.com/*'] }), /allowedHttpHookUrls\)\. Add http:\/\/127\.0\.0\.1:45999\/hook/);
+  assert.equal(off({ allowedHttpHookUrls: ['http://127.0.0.1:*'] }), null);
+  assert.match(off({ httpHookAllowedEnvVars: ['OTHER'] }), /httpHookAllowedEnvVars/);
+  assert.match(off({ sandbox: { enabled: true } }), /sandbox\.network\.allowedDomains/);
+  assert.equal(off({ sandbox: { enabled: true, network: { allowedDomains: ['127.0.0.1'] } } }), null);
+});
+
 test('when an account runs out mid-session, the same conversation continues on the next account', async () => {
   setup({ withWork: true, withKeys: false });
   const r = await run({ FAKE_CLAUDE_HIT_LIMIT: 'default' });
@@ -147,8 +177,13 @@ test('in Automatic mode, a session on API keys goes back to an account above the
   config.update((c) => { c.accountRecheckMinutes = 0; c.pinned = null; });
   fs.writeFileSync(limitedFile, `default\n${path.basename(work.configDir)}\n`);
   // Work gets its usage back while the session is on the key.
-  setTimeout(() => fs.writeFileSync(limitedFile, 'default\n'), 800);
+  const freed = setInterval(() => {
+    if (!log().some((e) => e.kind === 'session')) return;
+    clearInterval(freed);
+    fs.writeFileSync(limitedFile, 'default\n');
+  }, 50);
   const r = await run(turns);
+  clearInterval(freed);
   config.update((c) => { c.accountRecheckMinutes = 10; });
   assert.equal(r.code, 0, r.stderr);
   const sessions = log().filter((e) => e.kind === 'session');

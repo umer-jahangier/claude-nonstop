@@ -13,6 +13,7 @@ const DEFAULTS = {
   helperTtlMs: 120000, // how often a CLI session without the gateway asks for a key again
   probeModel: 'claude-haiku-5-5', // cheapest model, used for the 1-token key checks
   upstream: 'https://api.anthropic.com',
+  sleeps: false, // the gateway stops after 10 quiet minutes, and the notch wakes it (rest.js)
   autoUpdate: true, // the gateway installs new releases by itself
   desktopSsh: true, // the desktop app's SSH sessions (sshHostAllowlist ['*']); off sets []
   desktopStrictSandbox: false, // keep the desktop app's Code sessions to an allowlist of sites
@@ -28,6 +29,49 @@ const DEFAULTS = {
   // named here, the server's 127.0.0.1:sshTunnelPort leads back to this computer's (ssh.js).
   sshTunnelPort: 43118,
   sshHosts: [],
+  // The notch at the screen's edge and the taskbar widget (native/spec/live-state.md).
+  notch: { on: true, edge: 'top', at: 0.5, size: 'icons', numbers: false, over: 'shrink', open: 'hover', hiddenUntil: null },
+  widget: { on: false, look: 'duo', numbers: false, popUp: true, click: 'panel', side: 'right', tray: false },
+};
+
+// What each notch and widget setting may be.
+const oneOf = (...list) => (v) => list.includes(v);
+const flag = (v) => typeof v === 'boolean';
+const ALLOWED = {
+  notch: {
+    on: flag,
+    edge: oneOf('top', 'left', 'right', 'bottom'),
+    at: (v) => typeof v === 'number' && v >= 0 && v <= 1,
+    size: oneOf('icons', 'thin'),
+    numbers: flag,
+    over: oneOf('shrink', 'stay', 'hide'),
+    open: oneOf('hover', 'click'),
+    hiddenUntil: (v) => v === null || (Number.isInteger(v) && v > 0),
+  },
+  widget: {
+    on: flag,
+    look: oneOf('duo', 'all', 'one'),
+    numbers: flag,
+    popUp: flag,
+    click: oneOf('panel', 'app'),
+    side: oneOf('left', 'right'),
+    tray: flag,
+  },
+};
+// The settings of one part with the changes in `body` that make sense. Throws on one that doesn't.
+function changed(part, before, body) {
+  const out = { ...before };
+  for (const [name, value] of Object.entries(body)) {
+    const allowed = ALLOWED[part][name];
+    if (!allowed || !allowed(value)) throw new Error(`That isn't a ${part} setting: ${String(name).slice(0, 40)}.`);
+    out[name] = value;
+  }
+  return out;
+}
+const clean = (part, saved) => {
+  const out = { ...DEFAULTS[part] };
+  for (const [name, value] of Object.entries(saved && typeof saved === 'object' ? saved : {})) if (ALLOWED[part][name] && ALLOWED[part][name](value)) out[name] = value;
+  return out;
 };
 
 const DEFAULT_ACCOUNT = { id: 'default', label: 'Main account', kind: 'default', enabled: true };
@@ -37,6 +81,8 @@ function load() {
   const cfg = { ...DEFAULTS, ...saved };
   cfg.models = { ...DEFAULTS.models, ...(saved.models || {}) };
   cfg.efforts = { ...DEFAULTS.efforts, ...(saved.efforts || {}) };
+  cfg.notch = clean('notch', saved.notch);
+  cfg.widget = clean('widget', saved.widget);
   cfg.sshHosts = Array.isArray(saved.sshHosts) ? saved.sshHosts : [];
   cfg.accounts = Array.isArray(saved.accounts) && saved.accounts.length ? saved.accounts : [{ ...DEFAULT_ACCOUNT }];
   if (process.env.CLAUDE_NONSTOP_PORT) cfg.port = Number(process.env.CLAUDE_NONSTOP_PORT);
@@ -61,4 +107,4 @@ function update(change) {
   return result;
 }
 
-module.exports = { DEFAULTS, load, save, update };
+module.exports = { DEFAULTS, changed, load, save, update };

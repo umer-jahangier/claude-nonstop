@@ -38,7 +38,8 @@ const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const mac = {
   file: path.join(os.homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`),
   domain: () => `gui/${process.getuid()}`,
-  install() {
+  // What launchd reads at the next login.
+  register() {
     // launchd restarts the gateway when it exits non-zero, e.g. after installing an update.
     const env = { ...serviceEnv(), CLAUDE_NONSTOP_SUPERVISED: '1' };
     const plist = `<?xml version="1.0" encoding="UTF-8"?>
@@ -67,6 +68,12 @@ ${Object.entries(env)
 `;
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     fs.writeFileSync(this.file, plist);
+  },
+  forget() {
+    fs.rmSync(this.file, { force: true });
+  },
+  install() {
+    this.register();
     const target = `${this.domain()}/${LABEL}`;
     const loaded = () => run('launchctl', ['print', target]).ok;
     // bootout returns before launchd has finished removing the old job, and bootstrapping
@@ -97,7 +104,7 @@ const systemdQuote = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '
 
 const linux = {
   hasSystemd: () => run('systemctl', ['--user', 'show-environment']).ok,
-  install() {
+  register() {
     const env = serviceEnv();
     if (this.hasSystemd()) {
       env.CLAUDE_NONSTOP_SUPERVISED = '1'; // systemd restarts it on a non-zero exit, e.g. after an update
@@ -119,9 +126,9 @@ WantedBy=default.target
       fs.mkdirSync(path.dirname(systemdUnit), { recursive: true });
       fs.writeFileSync(systemdUnit, unit);
       run('systemctl', ['--user', 'daemon-reload']);
-      const r = run('systemctl', ['--user', 'enable', '--now', 'claude-nonstop.service']);
-      if (!r.ok) throw new Error(`systemctl could not start the gateway: ${r.out}`);
-      return `systemd user service ${systemdUnit}`;
+      const r = run('systemctl', ['--user', 'enable', 'claude-nonstop.service']);
+      if (!r.ok) throw new Error(`systemctl could not add the gateway: ${r.out}`);
+      return;
     }
     const desktopEntry = `[Desktop Entry]
 Type=Application
@@ -132,6 +139,22 @@ NoDisplay=true
 `;
     fs.mkdirSync(path.dirname(autostartFile), { recursive: true });
     fs.writeFileSync(autostartFile, desktopEntry);
+  },
+  forget() {
+    if (fs.existsSync(systemdUnit)) {
+      run('systemctl', ['--user', 'disable', 'claude-nonstop.service']);
+      fs.rmSync(systemdUnit, { force: true });
+      run('systemctl', ['--user', 'daemon-reload']);
+    }
+    fs.rmSync(autostartFile, { force: true });
+  },
+  install() {
+    this.register();
+    if (fs.existsSync(systemdUnit)) {
+      const r = run('systemctl', ['--user', 'start', 'claude-nonstop.service']);
+      if (!r.ok) throw new Error(`systemctl could not start the gateway: ${r.out}`);
+      return `systemd user service ${systemdUnit}`;
+    }
     startDetached();
     return `autostart entry ${autostartFile} (started now as well)`;
   },
@@ -156,9 +179,15 @@ const windows = {
     fs.writeFileSync(winLauncher(), `CreateObject("WScript.Shell").Run "${vbs(line)}", 0, False\r\n`);
     return `wscript.exe //B //Nologo "${winLauncher()}"`;
   },
-  install() {
+  register() {
     const r = run('reg', ['add', RUN_KEY, '/v', 'claude-nonstop', '/t', 'REG_SZ', '/d', this.command(), '/f']);
     if (!r.ok) throw new Error(`could not add the startup entry: ${r.out}`);
+  },
+  forget() {
+    this.uninstall();
+  },
+  install() {
+    this.register();
     startDetached();
     return `startup entry ${RUN_KEY}\\claude-nonstop (started now as well)`;
   },
@@ -173,6 +202,8 @@ const platform = () => ({ darwin: mac, linux, win32: windows })[process.platform
 
 // Stops a gateway started earlier (by `claude-nonstop ui` or a previous install).
 function stopRunning() {
+  // The notch program may be holding the addresses, and would start the gateway again.
+  require('./native').closeDoor();
   const info = readJson(paths.SERVER, null);
   if (!info || !info.pid || info.pid === process.pid) return;
   try {
@@ -203,6 +234,18 @@ function install() {
   return p.install();
 }
 
+// From the next login on, or not any more. The gateway that's running now isn't touched, so the
+// page it serves can switch this by itself.
+function register() {
+  const p = platform();
+  if (!p) throw new Error(`Starting at login isn't supported on ${process.platform}.`);
+  p.register();
+}
+function forget() {
+  const p = platform();
+  if (p) p.forget();
+}
+
 function uninstall() {
   const p = platform();
   if (p) p.uninstall();
@@ -214,4 +257,4 @@ function status() {
   return { installed: Boolean(p && p.installed()) };
 }
 
-module.exports = { install, uninstall, status, startDetached, stopRunning };
+module.exports = { install, uninstall, register, forget, status, startDetached, stopRunning };

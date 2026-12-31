@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Closed notch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: {{ w }}; height: {{ h }}">
+<sc-if value="{{ notch }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ shaped }}" hint-placeholder-val="{{ true }}"><svg width="100%" height="100%" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 0 7px {{ glow }})"><g transform="{{ tf }}"><path d="{{ shape }}" fill="#000000"></path></g></svg></sc-if>
+<div style="position: absolute; inset: {{ inset }}; display: flex; flex-direction: {{ dir }}; align-items: center; justify-content: center; gap: 10px"><dc-import name="StateIcon" status="{{ status }}" size="{{ si }}" hint-size="15px,15px"></dc-import><dc-import name="Ring" status="{{ status }}" session="{{ level }}" week="{{ week }}" size="{{ sr }}" hint-size="20px,20px"></dc-import><sc-if value="{{ nums }}" hint-placeholder-val="{{ false }}"><span style="color: #FFFFFF; font: 680 12px/1 Archivo, 'Helvetica Neue', Arial, sans-serif; font-stretch: 88%; font-variant-numeric: tabular-nums">{{ num }}</span></sc-if></div>
+</sc-if>
+<sc-if value="{{ thin }}" hint-placeholder-val="{{ false }}">
+<div role="img" aria-label="{{ st.label }}" style="position: absolute; left: {{ t.l }}; top: {{ t.t }}; width: {{ t.w }}; height: {{ t.h }}; background: #0B0908; border-radius: {{ t.r }}"><sc-for list="{{ segs }}" as="s" hint-placeholder-count="1"><div style="position: absolute; left: {{ s.l }}; top: {{ s.t }}; width: {{ s.w }}; height: {{ s.h }}; border-radius: 3px; background: {{ s.bg }}; box-shadow: 0 0 8px 1px {{ glow }}"></div></sc-for></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["thinking","working","needs","limit","idle"],"default":"thinking"},"edge":{"editor":"enum","options":["top","bottom","left","right"],"default":"top"},"size":{"editor":"enum","options":["icons","thin"],"default":"icons"},"level":{"editor":"range","min":0,"max":100,"step":1,"unit":"%","default":81},"numbers":{"editor":"boolean","default":false},"week":{"editor":null},"bare":{"editor":null},"$preview":{"width":72,"height":40}}'>
+const STATES={
+thinking:{label:'Thinking',c:'#FF7A1A',d:'M2.500 6a2 2 0 1 0 .01 0zM8 6a2 2 0 1 0 .01 0zM13.500 6a2 2 0 1 0 .01 0z'},
+working:{label:'Working',c:'#35D07F',d:'M4 2l10 6-10 6z'},
+needs:{label:'Needs you',c:'#FFFFFF',d:'M6.500 1.500h3v8h-3zM6.500 11.500h3v3h-3z'},
+limit:{label:'Limit reached',c:'#FF4B3E',d:'M3 3h10v10H3z'},
+idle:{label:'Idle',c:'#5AA9FF',d:'M8 1.500a6.500 6.500 0 1 0 .01 0zM8 4.500a3.500 3.500 0 1 1-.01 0z'}};
+const notchPath=(L,T,e,r)=>{r=Math.min(r,T-e>0?T-e:0);const f=n=>n.toFixed(2);return'M0 0 A'+f(e)+' '+f(e)+' 0 0 1 '+f(e)+' '+f(e)+' L'+f(e)+' '+f(T-r)+' A'+f(r)+' '+f(r)+' 0 0 0 '+f(e+r)+' '+f(T)+' L'+f(L-e-r)+' '+f(T)+' A'+f(r)+' '+f(r)+' 0 0 0 '+f(L-e)+' '+f(T-r)+' L'+f(L-e)+' '+f(e)+' A'+f(e)+' '+f(e)+' 0 0 1 '+f(L)+' 0'};
+const notchTurn=(edge,T)=>({top:'matrix(1 0 0 1 0 0)',bottom:'matrix(1 0 0 -1 0 '+T+')',left:'matrix(0 1 1 0 0 0)',right:'matrix(0 1 -1 0 '+T+' 0)'})[edge];
+class Component extends DCLogic {
+renderVals(){
+const p=this.props,status=p.status??'thinking',edge=p.edge??'top',thin=(p.size??'icons')==='thin',st=STATES[status]||STATES.thinking,side=edge==='left'||edge==='right',level=p.level??81;
+const L=thin?56:p.numbers?(side?94:106):72,T=thin?8:side&&p.numbers?34:28,h=status==='needs'?5:4,far=edge==='bottom'||edge==='right';
+const parts=status==='needs'?[[8,56],[70,16]]:status==='limit'?[[0,38],[62,38]]:status==='thinking'?Array.from({length:Math.max(1,Math.round(level/14.3))},(_,i)=>[i*14.3,10.500]):[[0,level]];
+const hot={thinking:'#FFB074',working:'#A9FFD0',needs:'#FFFFFF',limit:'#FF8A7E',idle:'#A9D2FF'}[status],dir=side?'90deg':'180deg';
+return{w:(side?T:L)+'px',h:(side?L:T)+'px',notch:!thin,thin,shaped:!p.bare,shape:notchPath(L,T,6,12),tf:notchTurn(edge,T),status,level,dir:side?'column':'row',si:15,sr:20,week:p.week??84,nums:!!p.numbers,num:status==='limit'?'3:50':level+'%',inset:'0',st,glow:{thinking:'rgba(255,112,20,.6)',working:'rgba(40,225,110,.5)',needs:'rgba(255,255,255,.6)',limit:'rgba(255,50,34,.6)',idle:'rgba(54,132,255,.5)'}[status],
+t:side?{l:(far?T-h:0)+'px',t:'0px',w:h+'px',h:L+'px',r:far?'3px 0 0 3px':'0 3px 3px 0'}:{l:'0px',t:(far?T-h:0)+'px',w:L+'px',h:h+'px',r:far?'3px 3px 0 0':'0 0 3px 3px'},
+segs:parts.map(([a,b])=>side?{l:'0px',t:(100-a-b)+'%',w:'100%',h:b+'%',bg:'linear-gradient('+dir+','+st.c+','+hot+','+st.c+')'}:{l:a+'%',t:'0px',w:b+'%',h:'100%',bg:'linear-gradient('+dir+','+st.c+','+hot+','+st.c+')'})};
+}
+}
+</script>
+</body>
+</html>

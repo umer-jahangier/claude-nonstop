@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sessions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0;background:#120a07}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FF9A4D}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #FF9A4D;outline-offset:2px}
+.scene{background:#120a07 url(/_blob/eab65bf03ef862eb3dd835a45a028bf4) center/cover;font-variant-numeric:tabular-nums}
+.win{background:rgba(7,5,4,.7);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border:1px solid rgba(255,255,255,.2);box-shadow:0 44px 100px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.28)}
+.card{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.16)}
+.btn{min-height:40px;padding:0 16px;border-radius:10px;background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);font-weight:620;white-space:nowrap}.btn:hover{background:rgba(255,255,255,.18)}
+.btn.hot{background:#FF7A1A;color:#000;box-shadow:none}.btn.hot:hover{background:#FF9A4D}.btn.small{min-height:34px;padding:0 10px;font-size:13px}
+.seg{display:flex;padding:3px;gap:2px;border-radius:11px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.seg>*{display:flex;align-items:center;min-height:34px;padding:0 14px;border-radius:8px;font-weight:600;color:#D8D0C9}.seg .on{background:rgba(255,255,255,.2);color:#FFF;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.track{height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}.track.thin{height:4px}.fill{height:100%;border-radius:3px;background:#FF7A1A}.fill.plain{background:#E9E2DB}
+.sw{width:40px;height:23px;box-sizing:border-box;padding:3px;border-radius:12px;background:rgba(255,255,255,.18);display:flex}.sw>span{width:17px;height:17px;border-radius:50%;background:#FFF;transition:margin .16s}.sw[data-on="true"]{background:#FF7A1A}.sw[data-on="true"]>span{margin-left:17px}
+.port{width:11px;height:30px;box-sizing:border-box;border-radius:6px;background:#060404;box-shadow:inset 0 2px 4px #000,0 0 0 2px #3A332F,0 0 0 3px rgba(255,255,255,.3)}.port[data-magnet="1"]{box-shadow:inset 0 2px 4px #000,0 0 0 2px #FF7A1A,0 0 0 7px rgba(255,122,26,.35)}
+.row:hover{background:rgba(255,255,255,.05)}
+.plug{position:absolute;left:0;top:0;z-index:6;width:42px;height:22px;margin:-11px 0 0 -42px;transform-origin:100% 50%;cursor:grab;touch-action:none}.plug::before{content:"";position:absolute;inset:-12px -8px}.plug .pin{opacity:0;transition:opacity .12s}.plug[data-lift="1"]{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.5))}.plug[data-free="1"] .pin{opacity:1}
+.tag{position:absolute;left:0;top:0;padding:3px 9px;border-radius:99px;background:rgba(20,14,11,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font-size:12px;font-weight:620;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.sw>span,.tag,.plug .pin{transition:none}}
+</style>
+<style>
+.tb th,.tb td{padding:9px 14px;height:32px}.tb thead th{font-size:13px;font-weight:560;color:#D8D0C9}.tb tbody>tr>*{border-top:1px solid rgba(255,255,255,.1)}
+input::placeholder{color:#C9C0B8}
+</style>
+</helmet>
+<div class="scene" style="min-height: 100vh; box-sizing: border-box; padding: 42px 60px; display: grid; align-items: center; justify-items: center; color: #FFFFFF; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.4">
+<div class="win" style="position: relative; width: 100%; max-width: 1240px; min-height: 796px; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-height: 58px; padding: 0 6px 0 24px">
+<div style="flex: 1 1 200px; display: flex; align-items: center; gap: 10px"><svg width="28" height="17" viewBox="0 0 26 16" fill="none" stroke="#FF7A1A" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M13 8C10.500 4.500 9 2.500 6.500 2.500a5.500 5.500 0 0 0 0 11C9 13.500 10.500 11.500 13 8s4-5.500 6.500-5.500a5.500 5.500 0 0 1 0 11C17 13.500 15.500 11.500 13 8Z"></path></svg><span style="font-size: 15px; font-weight: 660; font-stretch: 108%">claude-nonstop</span></div>
+<nav aria-label="Sections" class="seg"><a href="Main.dc.html">Lines</a><a href="Sessions.dc.html" class="on" aria-current="page">Sessions</a><a href="Apps.dc.html">Apps</a><a href="Settings.dc.html">Settings</a></nav>
+<div style="flex: 1 1 200px; display: flex; align-items: center; justify-content: flex-end">
+<button aria-label="Minimize" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" aria-hidden="true"><path d="M1 6h10"></path></svg></button>
+<button aria-label="Maximize" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" fill="none" aria-hidden="true"><path d="M1.500 1.500h9v9h-9z"></path></svg></button>
+<button aria-label="Close" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="#FFFFFF" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11"></path></svg></button>
+</div>
+</header>
+<main style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 10px 24px 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 300px"><h1 style="margin: 0; font-size: 28px; line-height: 1.15; font-weight: 680; font-stretch: 112%">Sessions</h1><p style="margin: 4px 0 0; color: #D8D0C9">Every chat from every account. Bring cloud ones here, or merge several into one.</p></div><button class="btn hot" onClick="{{ bringAll }}">{{ bringLabel }}</button></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div class="seg"><sc-for list="{{ filters }}" as="f" hint-placeholder-count="3"><button aria-pressed="{{ f.on }}" onClick="{{ f.go }}" class="{{ f.cls }}">{{ f.t }}</button></sc-for></div>
+<label style="flex: 1 1 220px; max-width: 340px; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search sessions</span><input type="search" placeholder="Search by title or repository" value="{{ q }}" onInput="{{ setQ }}" style="min-height: 40px; padding: 0 12px; box-sizing: border-box; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #FFFFFF; font: inherit; width: 100%"></label></div>
+<div class="card" style="border-radius: 18px; overflow-x: auto"><table class="tb" style="width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; overflow: clip; text-align: left">
+<thead><tr><th scope="col" style="width: 5%"><br></th><th scope="col" style="width: 35%">Chat</th><th scope="col" style="width: 17%">Account</th><th scope="col" style="width: 17%">Repository</th><th scope="col" style="width: 13%">Last active</th><th scope="col" style="width: 13%">Where</th></tr></thead>
+<tbody><sc-for list="{{ rows }}" as="r" hint-placeholder-count="8"><tr><td style="background: {{ r.bg }}"><input type="checkbox" aria-label="{{ r.pickLabel }}" checked="{{ r.on }}" onChange="{{ r.pick }}" style="width: 18px; height: 18px; accent-color: #FF7A1A"></td><th scope="row" style="background: {{ r.bg }}; font-weight: 620">{{ r.t }}</th><td style="background: {{ r.bg }}">{{ r.a }}</td><td style="background: {{ r.bg }}; color: #D8D0C9">{{ r.g }}</td><td style="background: {{ r.bg }}; color: #D8D0C9">{{ r.w }}</td><td style="background: {{ r.bg }}"><sc-if value="{{ r.here }}" hint-placeholder-val="{{ true }}"><span style="color: #D8D0C9">This computer</span></sc-if><sc-if value="{{ r.cloud }}" hint-placeholder-val="{{ false }}"><button class="btn small" onClick="{{ r.bring }}">Bring here</button></sc-if></td></tr></sc-for></tbody></table></div>
+<div class="card" style="margin-top: auto; border-radius: 18px; padding: 12px 14px 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-height: 40px"><span style="flex: 1 1 300px" aria-live="polite">{{ barText }}</span><button class="btn" onClick="{{ clear }}">Clear</button><button class="btn hot" onClick="{{ merge }}">{{ mergeLabel }}</button></div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+const R=[['Fix the failing router test','Main account','api-server','Now',1],['Rewrite the pricing page','Studio','website','4 min ago',1],['Plan the database move','Work','api-server','2 h ago',0],['Add dark mode to settings','Work','website','Yesterday',0],['Codex: review the auth change','ChatGPT','api-server','Yesterday',0],['Speed up the image pipeline','Studio','media-tools','Dec 26',1],['Write release notes for 1.27','Main account','website','Dec 24',1],['Try the new parser','Side projects','sandbox','Dec 21',1]];
+class Component extends DCLogic {
+constructor(p){super(p);this.state={f:'all',q:'',pick:[2,3],here:[],note:''};this.setQ=e=>this.setState({q:e.target.value});this.clear=()=>this.setState({pick:[],note:''});this.bringAll=()=>this.setState({here:R.map((_,i)=>i),note:'Every cloud session is on this computer now.'});this.merge=()=>{const n=this.state.pick.length;if(n>1)this.setState({pick:[],note:n+' chats merged into one. The originals stay as they are.'})}}
+renderVals(){
+const S=this.state,here=i=>!!R[i][4]||S.here.includes(i),ql=S.q.toLowerCase(),cloud=R.filter((_,i)=>!here(i)).length,n=S.pick.length;
+return{q:S.q,setQ:this.setQ,clear:this.clear,merge:this.merge,bringAll:this.bringAll,bringLabel:cloud?'Bring all '+cloud+' here':'Everything is here',
+filters:[['all','All'],['here','This computer'],['cloud','In the cloud']].map(f=>({t:f[1],on:S.f===f[0],cls:S.f===f[0]?'on':'',go:()=>this.setState({f:f[0]})})),
+rows:R.map((r,i)=>({i,t:r[0],a:r[1],g:r[2],w:r[3],here:here(i),cloud:!here(i),on:S.pick.includes(i),bg:S.pick.includes(i)?'rgba(255,122,26,.15)':'transparent',pickLabel:'Select '+r[0],pick:()=>this.setState({note:'',pick:S.pick.includes(i)?S.pick.filter(x=>x!==i):[...S.pick,i]}),bring:()=>this.setState({here:[...S.here,i]})})).filter(r=>(S.f==='all'||(S.f==='here')===r.here)&&(!ql||(r.t+r.g).toLowerCase().includes(ql))),
+barText:S.note||(n>1?n+' chats selected. Merging keeps the first as the conversation and adds a summary of the rest.':n===1?'Select one more chat to merge.':'Select two or more chats to merge them.'),mergeLabel:n>1?'Merge '+n+' chats':'Merge chats'};
+}
+}
+</script>
+</body>
+</html>

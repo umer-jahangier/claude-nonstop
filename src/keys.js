@@ -52,6 +52,9 @@ async function check(entry, cfg) {
   const verdict = provider.classify(status, body);
   const detail = provider.errorMessage(body) || (status === 0 ? body : '');
   const result = { verdict, status, detail };
+  // No connection, or a service with problems of its own, says nothing about the key: what was
+  // known about it stays.
+  if (status === 0 || status >= 500 || providers.fromTheNetwork(status, body)) return { ...result, offline: status === 0 };
   state.recordKey(entry.id, result);
   return result;
 }
@@ -61,12 +64,12 @@ async function pick(entries, cfg) {
   for (const entry of entries) {
     if (state.isCoolingDown(entry.id, cfg.cooldownMinutes)) continue;
     const result = await check(entry, cfg);
-    if (result.verdict !== 'used-up') {
+    if (result.verdict === 'ok' || result.verdict === 'keep') {
       state.setCurrent(`API key: ${entry.label}`);
       state.setInUse(`key:${entry.id}`);
       return entry;
     }
-    log(`key "${entry.label}" is used up (HTTP ${result.status}${result.detail ? `: ${result.detail}` : ''}), trying the next one`);
+    log(`key "${entry.label}" can't be used (HTTP ${result.status}${result.detail ? `: ${result.detail}` : ''}), trying the next one`);
   }
   return null;
 }

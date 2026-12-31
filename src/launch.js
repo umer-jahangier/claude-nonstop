@@ -13,6 +13,8 @@ const keys = require('./keys');
 const relay = require('./relay');
 const accounts = require('./accounts');
 const state = require('./state');
+const causes = require('./causes');
+const link = require('./link');
 const claude = require('./claude');
 const supervise = require('./supervise');
 const { request } = require('./http');
@@ -47,6 +49,7 @@ function minutesAgo(at) {
   return m === 0 ? 'just now' : `${m} min ago`;
 }
 
+const originOf = (url) => new URL(url).origin;
 const gatewayUrl = (cfg) => `http://127.0.0.1:${cfg.port}`;
 
 async function gatewayRunning(cfg) {
@@ -68,17 +71,26 @@ function helperCommand() {
   return `${shellQuote(process.execPath)} ${shellQuote(paths.APP_SCRIPT)} key-helper`;
 }
 
-// Whether an account has usage left, trusting a recent limit for a while instead of asking.
+const lower = (s) => s[0].toLowerCase() + s.slice(1);
+
+// Whether an account can be used: 'yes', 'no', or 'unknown' when the check itself couldn't be
+// made (no connection, or the service has problems). A recent limit is trusted for a while
+// instead of asking again.
 async function hasUsage(account, cfg, bin) {
-  const recent = state.load().accounts[account.id];
-  if (recent && !recent.ok && (accounts.isLimitReason(recent.reason) || accounts.isBlockedReason(recent.reason)) && Date.now() - recent.at < cfg.accountRecheckMinutes * 60000) {
-    say(`${account.label}: ${recent.reason} (checked ${minutesAgo(recent.at)})`);
-    return false;
+  const recent = accounts.setAside(account, cfg);
+  if (recent) {
+    say(`${causes.sentence(causes.fromAccount(account, recent))} (checked ${minutesAgo(recent.at)})`);
+    return 'no';
   }
   say(`checking ${account.label}...`);
   const result = await accounts.probe(account, bin);
-  if (!result.ok) say(`${account.label}: ${result.reason}`);
-  return result.ok;
+  if (result.ok) return 'yes';
+  if (result.kind === 'connection' || result.kind === 'server') {
+    log(`launch: ${account.label} couldn't be checked: ${result.reason}`);
+    return 'unknown';
+  }
+  say(causes.sentence(causes.fromAccount(account, result)));
+  return 'no';
 }
 
 const keyNames = (list) => list.map((k) => `"${k.label}"`).join(', ');
@@ -86,7 +98,8 @@ const keyNames = (list) => list.map((k) => `"${k.label}"`).join(', ');
 // The first line a session starts on, walking your relay order: an account with usage left,
 // or a group of keys that aren't all used up. `--sub` skips keys and `--api` skips accounts.
 // When nothing has usage right now, the session still starts on the first line, so it can
-// carry on by itself the moment something frees up.
+// carry on by itself the moment something frees up. The same when there's no connection: the
+// session starts on the first line that isn't known to be out, and no line is passed over for it.
 async function firstLine(cfg, bin, mode) {
   const all = relay.groups(cfg, vault.load().keys);
   const relayed = all.filter((g) => (g.kind === 'account' ? mode !== 'api' : mode !== 'sub'));
@@ -98,22 +111,29 @@ async function firstLine(cfg, bin, mode) {
   }
   for (const g of relayed) {
     if (g.kind === 'account') {
-      if (await hasUsage(g.account, cfg, bin)) {
+      const usage = await hasUsage(g.account, cfg, bin);
+      if (usage === 'yes') {
         say(`using ${g.account.label} (subscription)`);
+        return g;
+      }
+      if (usage === 'unknown') {
+        const service = causes.nameOf(g.account);
+        const works = await link.internetWorks([originOf(cfg.upstream)]);
+        say(`${lower(causes.connectionText({ kind: works ? 'service' : 'internet', service }, { waiting: false }))} Starting on ${g.account.label} anyway: it carries on when ${works ? `${service} answers` : "you're back online"}.`);
         return g;
       }
     } else if (g.keys.some((k) => !state.isCoolingDown(k.id, cfg.cooldownMinutes))) {
       return g;
     } else {
-      say(`API key${g.keys.length > 1 ? 's' : ''} ${keyNames(g.keys)}: used up`);
+      for (const k of g.keys) say(causes.sentence(causes.fromKey(k, state.load().keys[k.id])));
     }
   }
   if (mode === 'sub') {
-    say('no subscription account has usage left right now');
+    say('none of your accounts has usage left right now. See when they are back with `claude-nonstop status`.');
     return null;
   }
   if (relayed.every((g) => g.kind === 'keys')) {
-    say('every API key is used up right now. Top one up or add another with `claude-nonstop ui`.');
+    say('none of your API keys works right now. Add credit to one, or add another with `claude-nonstop ui`.');
     return null;
   }
   const first = relayed.find((g) => g.kind === 'account');
@@ -185,7 +205,7 @@ async function prepareLine(line, cfg, first) {
   }
   const entry = await keys.pick(claudeKeys, cfg);
   if (!entry) {
-    say(`API key${claudeKeys.length > 1 ? 's' : ''} ${keyNames(claudeKeys)} ${claudeKeys.length > 1 ? 'are' : 'is'} used up right now. Top one up or add another with \`claude-nonstop ui\`.`);
+    for (const k of claudeKeys) say(causes.sentence(causes.fromKey(k, state.load().keys[k.id])));
     return null;
   }
   if (first) say(`using API key "${entry.label}"`);

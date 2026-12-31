@@ -111,10 +111,7 @@ function createGemini(label) {
 async function probeGemini(account, cfg = require('./config').load()) {
   const googleAuth = require('./google-auth');
   const providers = require('./providers');
-  const record = (result) => {
-    state.recordAccount(account.id, result);
-    return result;
-  };
+  const record = (result) => keep(account, result);
   let creds;
   try {
     creds = await googleAuth.current(account.id);
@@ -132,7 +129,7 @@ async function probeGemini(account, cfg = require('./config').load()) {
     const b = buckets[pick];
     state.recordUsage(account.id, { session: { pct: b.pct, resetsAt: b.resetsAt }, model: pick, at: Date.now() });
     const left = Object.values(buckets).some((x) => x.pct < 100);
-    return record(left ? { ok: true, reason: '' } : { ok: false, reason: `usage limit reached: every model is at its quota${b.resetsAt ? ` until ${new Date(b.resetsAt).toLocaleString()}` : ''}` });
+    return record(left ? { ok: true, reason: '' } : { ok: false, reason: 'usage limit reached: every model is at its quota', until: b.resetsAt || null });
   }
   const { request } = require('./http');
   const body = JSON.stringify(googleAuth.wrap(providers.gemini.probeModel, creds.projectId, { contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }], generationConfig: { maxOutputTokens: 8 } }));
@@ -141,7 +138,7 @@ async function probeGemini(account, cfg = require('./config').load()) {
   if (r.status >= 200 && r.status < 300) return record({ ok: true, reason: '' });
   if (r.status === 429) return record({ ok: false, reason: `usage limit reached: ${detail}` });
   if (r.status === 401 || r.status === 403) return record({ ok: false, reason: `sign-in refused: ${detail}` });
-  return record({ ok: false, reason: detail });
+  return record({ ok: false, reason: r.status ? `HTTP ${r.status}: ${detail}` : detail });
 }
 
 // A ChatGPT account: no config folder, its sign-in is in the vault (openai-auth.js).
@@ -159,15 +156,9 @@ async function probeChatgpt(account, cfg = require('./config').load()) {
   try {
     creds = await openaiAuth.current(account.id);
   } catch (err) {
-    const result = { ok: false, reason: `sign-in could not be renewed: ${err.message}` };
-    state.recordAccount(account.id, result);
-    return result;
+    return keep(account, { ok: false, reason: `sign-in could not be renewed: ${err.message}` });
   }
-  if (!creds) {
-    const result = { ok: false, reason: 'not signed in' };
-    state.recordAccount(account.id, result);
-    return result;
-  }
+  if (!creds) return keep(account, { ok: false, reason: 'not signed in' });
   const wanted = (cfg.models && cfg.models.openai) || providers.openai.defaultModel;
   const model = await require('./chatgpt-models').pick(wanted, account.id, creds, cfg, { force: true });
   const body = JSON.stringify({ model, input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Reply with OK' }] }], instructions: 'Reply with OK.', store: false, stream: true, max_output_tokens: 16 });
@@ -182,11 +173,11 @@ async function probeChatgpt(account, cfg = require('./config').load()) {
   if (r.status >= 200 && r.status < 300) result = { ok: true, reason: '' };
   else if (r.status === 429) result = { ok: false, reason: `usage limit reached: ${detail}` };
   else if (r.status === 401 || r.status === 403) result = { ok: false, reason: `sign-in refused: ${detail}` };
-  else result = { ok: false, reason: detail };
-  state.recordAccount(account.id, result);
+  else result = { ok: false, reason: r.status ? `HTTP ${r.status}: ${detail}` : detail };
+  // The usage first: a limit's end is read from it.
   const u = providers.openai.usageFromHeaders(r.headers || {});
   if (u) state.recordUsage(account.id, { ...u, at: Date.now() });
-  return result;
+  return keep(account, result);
 }
 
 // The environment Claude Code runs with for an account.
@@ -247,14 +238,82 @@ async function probe(account, bin) {
   // User settings may point Claude Code at the gateway, and on a root server they may
   // force bypass-permissions. A probe has to reach this account's own sign-in.
   const args = claude.withoutRootBypass([...PROBE_ARGS, '--setting-sources', 'project,local']);
-  const r = await claude.capture(bin, args, { env: env(account), cwd: paths.HOME, timeoutMs: 120000 });
+  // Without a connection Claude Code would keep trying for minutes: two tries are enough here.
+  const r = await claude.capture(bin, args, { env: { CLAUDE_CODE_MAX_RETRIES: '2', ...env(account) }, cwd: paths.HOME, timeoutMs: 120000 });
   const parsed = parseJsonOutput(r.stdout);
   const result =
     parsed && parsed.is_error === false
       ? { ok: true, reason: '' }
       : { ok: false, reason: (parsed && String(parsed.result || '')) || lastLine(r.stderr) || lastLine(r.stdout) || `claude exited with code ${r.code}` };
-  state.recordAccount(account.id, result);
-  return result;
+  return keep(account, result);
+}
+
+// What a failed check of an account means, from its reason:
+//   connection  the service couldn't be reached: says nothing about the account
+//   server      the service has problems of its own: nothing about the account either
+//   limit       the plan's session, weekly or usage limit is reached
+//   blocked     the account isn't allowed to be used this way
+//   signed-out  it has to sign in again
+//   other       anything else
+const SIGNED_OUT = /sign-in (refused|could not be renewed|no longer accepted)|not signed in|not logged in|run \/login|login expired|log ?in again|oauth (session|token)|no sign-in|invalid (authentication|bearer|api key)|failed to authenticate|token (expired|revoked)|signed out/i;
+const SERVER = /\b(HTTP|API Error:|error) 5\d\d\b|overloaded|high load|internal server error|server error|bad gateway|service unavailable|temporarily (unavailable|limiting)/i;
+function kindOf(reason) {
+  const r = String(reason || '');
+  if (require('./link').isConnectionText(r)) return 'connection';
+  if (isLimitReason(r)) return 'limit';
+  if (SERVER.test(r)) return 'server';
+  if (BLOCKED.test(r)) return 'blocked';
+  return SIGNED_OUT.test(r) ? 'signed-out' : 'other';
+}
+
+// Keeps a check's result, unless it says nothing about the account. A limit is kept with the
+// time it ends, when that's known.
+function keep(account, result) {
+  const kind = result.ok ? null : kindOf(result.reason);
+  const until = kind === 'limit' ? result.until || limitEnds(account, result.reason) : null;
+  const out = { ...result, ...(kind ? { kind } : {}), ...(until ? { until } : {}), ...(kind === 'connection' ? { offline: true } : {}) };
+  if (kind !== 'connection' && kind !== 'server') state.recordAccount(account.id, { ok: out.ok, reason: out.reason, ...(until ? { until } : {}) });
+  return out;
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// "You've hit your session limit · resets 3:45pm" or "· resets Jan 5, 3pm": when that is.
+function resetFrom(text, now = Date.now()) {
+  const m = /resets?(?: at| on)? (?:([a-z]{3})[a-z]* (\d{1,2})(?:,| at)* )?(\d{1,2})(?::(\d{2}))? ?([ap])\.?m/i.exec(String(text || ''));
+  if (!m) return null;
+  const at = new Date(now);
+  if (m[1]) {
+    const month = MONTHS.indexOf(m[1].toLowerCase());
+    if (month < 0) return null;
+    at.setMonth(month, Number(m[2]));
+  }
+  at.setHours((Number(m[3]) % 12) + (/p/i.test(m[5]) ? 12 : 0), Number(m[4] || 0), 0, 0);
+  // A time a few minutes ago is a limit that just ended; anything older is the next one.
+  if (at.getTime() <= now - 15 * 60000) {
+    if (m[1]) at.setFullYear(at.getFullYear() + 1);
+    else at.setDate(at.getDate() + 1);
+  }
+  return at.getTime();
+}
+
+// When an account at its limit has usage again: from the message, else from its usage numbers
+// (the later of the windows that are used up). Null when neither says.
+function limitEnds(account, reason, now = Date.now()) {
+  const said = resetFrom(reason, now);
+  if (said) return said;
+  const u = state.load().usage[account.id] || {};
+  const full = [u.session, u.week].filter((w) => w && w.pct >= 100 && w.resetsAt > now).map((w) => w.resetsAt);
+  return full.length ? Math.max(...full) : null;
+}
+
+// An account that was seen at its limit, or refused, a short while ago, and isn't worth asking
+// again yet: { kind, reason, until, at }. Null when it can be tried.
+function setAside(account, cfg, s = state.load(), now = Date.now()) {
+  const r = s.accounts[account.id];
+  if (!r || r.ok || now - r.at >= cfg.accountRecheckMinutes * 60000) return null;
+  const kind = kindOf(r.reason);
+  if (kind === 'limit') return r.until && r.until <= now ? null : { kind, ...r };
+  return isBlockedReason(r.reason) && kind !== 'connection' && kind !== 'server' ? { kind, ...r } : null;
 }
 
 // A plan limit (session, weekly, usage): not a passing "rate limit" on a burst of requests.
@@ -263,7 +322,8 @@ const isLimitReason = (reason) => /usage limit|session limit|weekly limit|limit 
 // A refusal that won't pass by itself: the account's organization turned Claude Code off for
 // subscription seats, or the sign-in is no longer accepted. Such an account isn't used until a
 // check finds it working again.
-const isBlockedReason = (reason) => /disabled Claude subscription access|organization has disabled|ask your admin to enable|not (allowed|permitted) to use Claude Code|sign-in refused|OAuth session expired and could not be refreshed/i.test(reason || '');
+const BLOCKED = /disabled Claude subscription access|organization has (been )?disabled|ask your admin to enable|not (allowed|permitted) to use Claude Code|account is on hold/i;
+const isBlockedReason = (reason) => BLOCKED.test(reason || '') || /sign-in refused|OAuth session expired and could not be refreshed/i.test(reason || '');
 
 function findEmail(value) {
   if (!value || typeof value !== 'object') return null;
@@ -346,6 +406,10 @@ module.exports = {
   logout,
   isLimitReason,
   isBlockedReason,
+  kindOf,
+  setAside,
+  limitEnds,
+  resetFrom,
   parseJsonOutput,
   LOGIN_ARGS,
   PROBE_ARGS,

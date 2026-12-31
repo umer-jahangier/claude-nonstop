@@ -6,3 +6,5 @@ node_modules/
 .impeccable/mocks/
 .impeccable/config.local.json
 .impeccable/hook.cache.json
+native/target/
+native/dist/

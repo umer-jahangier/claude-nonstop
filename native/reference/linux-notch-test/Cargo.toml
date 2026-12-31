@@ -1,0 +1,19 @@
+[package]
+name = "notchtest"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+x11rb = "0.13"
+libc = "0.2"
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+[[bin]]
+name = "notchtest"
+path = "src/main.rs"
+[[bin]]
+name = "hook"
+path = "src/hook.rs"

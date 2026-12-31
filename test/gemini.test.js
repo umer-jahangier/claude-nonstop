@@ -149,7 +149,7 @@ test('Gemini and OpenAI keys are recognised, including OpenAI project keys', () 
 test('a Gemini key is tested against Google, not Anthropic', async () => {
   assert.equal((await keys.check(keys.newEntry(GEMINI_KEY('ok'), 'g', 1), config.load())).verdict, 'ok');
   const bad = await keys.check(keys.newEntry(GEMINI_KEY('bad'), 'g', 1), config.load());
-  assert.equal(bad.verdict, 'used-up');
+  assert.equal(bad.verdict, 'refused');
   assert.match(bad.detail, /API key not valid/);
 });
 

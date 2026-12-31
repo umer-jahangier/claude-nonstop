@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskbar widget</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: {{ w }}; height: 40px; border-radius: 9px; background: {{ ground }}; display: flex; align-items: center; justify-content: center; gap: {{ gap }}">
+<sc-if value="{{ duo }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px"><dc-import name="StateIcon" status="{{ s }}" size="{{ si }}" hint-size="16px,16px"></dc-import><dc-import name="Ring" status="{{ s }}" session="{{ l }}" week="{{ wk }}" size="{{ sr }}" hint-size="22px,22px"></dc-import><sc-if value="{{ nums }}" hint-placeholder-val="{{ false }}"><span style="color: #FFFFFF; font: 680 12px/1 Archivo, 'Helvetica Neue', Arial, sans-serif; font-stretch: 88%; font-variant-numeric: tabular-nums">{{ num }}</span></sc-if></div></sc-if>
+<sc-if value="{{ all }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ rings }}" as="x" hint-placeholder-count="5"><dc-import name="Ring" status="{{ x.s }}" session="{{ x.l }}" week="{{ x.w }}" double="{{ x.d }}" size="{{ x.z }}" hint-size="16px,16px"></dc-import></sc-for><sc-if value="{{ nums }}" hint-placeholder-val="{{ false }}"><span style="color: #FFFFFF; font: 680 12px/1 Archivo, 'Helvetica Neue', Arial, sans-serif; font-stretch: 88%; font-variant-numeric: tabular-nums">{{ num }}</span></sc-if></sc-if>
+<sc-if value="{{ one }}" hint-placeholder-val="{{ false }}"><div style="position: relative; width: 34px; height: 34px"><dc-import name="Ring" status="{{ s }}" session="{{ l }}" double="{{ no }}" size="{{ so }}" hint-size="34px,34px"></dc-import><div style="position: absolute; left: 10px; top: 10px"><dc-import name="StateIcon" status="{{ s }}" size="{{ sm }}" hint-size="14px,14px"></dc-import></div></div><sc-if value="{{ nums }}" hint-placeholder-val="{{ false }}"><span style="color: #FFFFFF; font: 680 12px/1 Archivo, 'Helvetica Neue', Arial, sans-serif; font-stretch: 88%; font-variant-numeric: tabular-nums">{{ num }}</span></sc-if></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["thinking","working","needs","limit","idle"],"default":"working"},"size":{"editor":"enum","options":["duo","all","one"],"default":"duo"},"numbers":{"editor":"boolean","default":false},"level":{"editor":null},"week":{"editor":null},"bar":{"editor":null},"$preview":{"width":66,"height":40}}'>
+class Component extends DCLogic {
+renderVals(){
+const s=this.props.status??'working',z=this.props.size??'duo',l=this.props.level??81,lim=s==='limit',nums=!!this.props.numbers;
+return{s,l,w:(({duo:66,all:122,one:42})[z]+(nums?38:0))+'px',gap:z==='all'?'6px':'9px',nums,num:lim?'3:50':l+'%',wk:this.props.week??84,ground:this.props.bar?'transparent':'#17110E',duo:z==='duo',all:z==='all',one:z==='one',si:17,sr:22,so:34,sm:14,no:false,
+rings:[[s,l],['limit',0],[lim?'limit':'ready',100],['out',0],[lim?'limit':'ready',100]].map((a,i)=>({s:a[0],l:a[1],w:84,d:!i,z:i?15:24}))};
+}
+}
+</script>
+</body>
+</html>

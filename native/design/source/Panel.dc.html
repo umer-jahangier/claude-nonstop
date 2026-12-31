@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FF9A4D}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #FF9A4D;outline-offset:-2px}
+.slot:hover{background:rgba(255,255,255,.1)}
+.gl{-webkit-backdrop-filter:blur(28px) saturate(150%);backdrop-filter:blur(28px) saturate(150%);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+</style>
+</helmet>
+<div style="position: relative; width: 372px; height: 440px; color: #FFFFFF; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums">
+<sc-if value="{{ glass }}" hint-placeholder-val="{{ false }}"><div class="gl" style="position: absolute; inset: 0; border-radius: 24px; background: rgba(9,6,5,.76); border: 1px solid rgba(255,255,255,.16); box-sizing: border-box"></div></sc-if>
+<sc-if value="{{ shaped }}" hint-placeholder-val="{{ true }}"><svg width="100%" height="100%" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 12px 26px rgba(0,0,0,.45))"><g transform="{{ tf }}"><path d="{{ shape }}" fill="#000000"></path></g></svg></sc-if>
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 18px 24px 6px; display: flex; flex-direction: column; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 20px">
+<div style="position: relative; width: 100px; height: 100px; flex: none"><dc-import name="Ring" status="{{ status }}" session="{{ cur.s }}" week="{{ cur.w }}" size="{{ big }}" hint-size="100px,100px"></dc-import><div style="position: absolute; left: 35px; top: 35px"><dc-import name="StateIcon" status="{{ status }}" size="{{ mid }}" hint-size="30px,30px"></dc-import></div></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap"><h2 style="margin: 0; font-size: 18px; line-height: 1.2; font-weight: 680; font-stretch: 104%">{{ cur.name }}</h2><span style="color: {{ st.c }}; font-weight: 640">{{ stLabel }}</span></div>
+<div style="margin-top: 8px; display: flex; flex-direction: column; gap: 9px"><sc-for list="{{ stats }}" as="x" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: 8px 1fr auto; column-gap: 8px; align-items: center; white-space: nowrap"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ x.c }}"></span><span><strong style="font-size: 15px; font-weight: 680">{{ x.v }}</strong> {{ x.k }}</span><span style="color: #CFC7C0; font-size: 12px">{{ x.t }}</span></div></sc-for></div></div>
+</div>
+<div><div style="display: flex; justify-content: space-between; white-space: nowrap"><span style="font-weight: 620">{{ clock.a }}</span><span style="color: #CFC7C0">{{ clock.b }}</span></div></div>
+<div style="border-top: 1px solid rgba(255,255,255,.14); padding-top: 5px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 38px; white-space: nowrap"><dc-import name="StateIcon" status="{{ status }}" size="{{ tiny }}" hint-size="14px,14px"></dc-import><strong style="font-weight: 640">api-server</strong><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #CFC7C0">{{ ses.a }}</span><button style="min-height: 28px; padding: 0 11px; border-radius: 8px; background: {{ ses.bg }}; color: {{ ses.fg }}; font-weight: 640">Show</button></div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 38px; white-space: nowrap"><dc-import name="StateIcon" status="idle" size="{{ tiny }}" hint-size="14px,14px"></dc-import><strong style="font-weight: 640">website</strong><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #CFC7C0">Finished 4 min ago</span><button style="min-height: 28px; padding: 0 11px; border-radius: 8px; background: rgba(255,255,255,.14); font-weight: 640">Show</button></div>
+</div>
+<div style="border-top: 1px solid rgba(255,255,255,.14); padding-top: 10px; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><strong style="font-weight: 640">Accounts</strong><span style="color: #CFC7C0">{{ nextUp }}</span></div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0 -10px"><sc-for list="{{ lines }}" as="l" hint-placeholder-count="5"><button class="slot" aria-pressed="{{ l.act }}" aria-label="{{ l.aria }}" onClick="{{ l.pick }}" style="display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 0 6px; border-radius: 12px; background: {{ l.bg }}; white-space: nowrap"><dc-import name="Ring" status="{{ l.ring }}" session="{{ l.level }}" double="{{ no }}" size="{{ small }}" icon="{{ l.icon }}" hint-size="38px,38px"></dc-import><span style="margin-top: 6px; font-weight: 620; font-stretch: 90%">{{ l.short }}</span><span style="font-size: 12px; font-stretch: 86%; color: {{ l.vc }}">{{ l.val }}</span></button></sc-for></div></div>
+<div style="border-top: 1px solid rgba(255,255,255,.14); padding-top: 4px; display: flex; align-items: center; gap: 14px; white-space: nowrap"><button role="switch" aria-checked="{{ auto }}" onClick="{{ toggleAuto }}" style="min-height: 38px; display: flex; align-items: center; gap: 9px; font-weight: 600"><span style="width: 34px; height: 20px; box-sizing: border-box; padding: 3px; border-radius: 10px; background: {{ swBg }}; display: flex; justify-content: {{ swPos }}"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span>Switch for me</button><button onClick="{{ check }}" style="min-height: 38px; margin-left: auto; display: flex; align-items: center; gap: 6px; color: #CFC7C0"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M13.500 8a5.500 5.500 0 1 1-1.700-4M13.500 1.500v3h-3"></path></svg>{{ checked }}</button><a href="Main.dc.html" style="min-height: 38px; display: flex; align-items: center; gap: 6px; font-weight: 600">Open app<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M5 3h8v8M13 3L3 13"></path></svg></a></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["thinking","working","needs","limit","idle"],"default":"thinking"},"attach":{"editor":"enum","options":["top","bottom","left","right","none"],"default":"top"},"active":{"editor":null},"onPick":{"editor":null},"bare":{"editor":null},"$preview":{"width":372,"height":440}}'>
+const STATES={
+thinking:{label:'Thinking',c:'#FF7A1A',d:'M2.500 6a2 2 0 1 0 .01 0zM8 6a2 2 0 1 0 .01 0zM13.500 6a2 2 0 1 0 .01 0z'},
+working:{label:'Working',c:'#35D07F',d:'M4 2l10 6-10 6z'},
+needs:{label:'Needs you',c:'#FFFFFF',d:'M6.500 1.500h3v8h-3zM6.500 11.500h3v3h-3z'},
+limit:{label:'Limit reached',c:'#FF4B3E',d:'M3 3h10v10H3z'},
+idle:{label:'Idle',c:'#5AA9FF',d:'M8 1.500a6.500 6.500 0 1 0 .01 0zM8 4.500a3.500 3.500 0 1 1-.01 0z'}};
+const notchPath=(L,T,e,r)=>{r=Math.min(r,T-e>0?T-e:0);const f=n=>n.toFixed(2);return'M0 0 A'+f(e)+' '+f(e)+' 0 0 1 '+f(e)+' '+f(e)+' L'+f(e)+' '+f(T-r)+' A'+f(r)+' '+f(r)+' 0 0 0 '+f(e+r)+' '+f(T)+' L'+f(L-e-r)+' '+f(T)+' A'+f(r)+' '+f(r)+' 0 0 0 '+f(L-e)+' '+f(T-r)+' L'+f(L-e)+' '+f(e)+' A'+f(e)+' '+f(e)+' 0 0 1 '+f(L)+' 0'};
+const notchTurn=(edge,T)=>({top:'matrix(1 0 0 1 0 0)',bottom:'matrix(1 0 0 -1 0 '+T+')',left:'matrix(0 1 1 0 0 0)',right:'matrix(0 1 -1 0 '+T+' 0)'})[edge];
+const LINES=[
+{id:'main',name:'Main account',short:'Main',icon:'user',s:81,sr:'3:50 PM',left:'1 h 13 min',note:'Will last at this pace',w:84,wr:'Mon 10:37 AM'},
+{id:'work',name:'Work',short:'Work',icon:'bag',out:'7:00 PM'},
+{id:'studio',name:'Studio',short:'Studio',icon:'camera',s:100,sr:'4:20 PM',left:'1 h 43 min',note:'Nothing used yet',w:100,wr:'Tue 10:37 AM'},
+{id:'side',name:'Side projects',short:'Side',icon:'bolt',gone:true},
+{id:'key',name:'Backup key',short:'Key',icon:'key',key:true}];
+const PALE={thinking:'#FFC394',working:'#B4F7D2',needs:'#B9B2AB',limit:'#FFB0A9',idle:'#BBD9FF'};
+class Component extends DCLogic {
+constructor(p){super(p);this.state={active:'main',auto:true,fresh:false};this.check=()=>this.setState({fresh:true})}
+renderVals(){
+const p=this.props,status=p.status??'thinking',st=STATES[status]||STATES.thinking,at=p.attach??'top',active=p.active??this.state.active,lim=status==='limit',auto=this.state.auto,side=at==='left'||at==='right';
+const c=LINES.find(l=>l.id===active)||LINES[0],back={main:'3:50 PM',studio:'4:20 PM'};
+return{status,st,stLabel:lim?'At limit':st.label,big:100,mid:30,small:38,tiny:14,no:false,check:this.check,checked:this.state.fresh?'Just now':'2 min ago',glass:at==='none',shaped:!p.bare&&at!=='none',shape:side?notchPath(440,372,6,24):notchPath(372,440,6,24),tf:notchTurn(at==='none'?'top':at,side?372:440),
+cur:{name:c.name,s:c.key?100:c.s,w:c.key?100:c.w},
+stats:c.key?[{c:st.c,v:'Credit',k:'pay as you go',t:''},{c:PALE[status],v:'No',k:'session or week limit',t:''}]:[{c:st.c,v:lim?'0%':c.s+'%',k:'session',t:'resets '+c.sr},{c:PALE[status],v:c.w+'%',k:'week',t:'resets '+c.wr}],
+clock:c.key?{a:'Never resets',b:'Main is back at 3:50 PM'}:{a:(lim?'Back in ':'Resets in ')+c.left,b:lim?'Continues by itself':c.note},
+nextUp:lim?'Every line is out':c.id==='studio'?'Next: Main account':'Next: Studio',
+ses:{a:{thinking:'Planning the fix',working:'Editing src/router.js',needs:'Run npm test?',limit:'Continues at 3:50 PM',idle:'Finished just now'}[status],bg:status==='needs'?'#FF7A1A':'rgba(255,255,255,.14)',fg:status==='needs'?'#000000':'#FFFFFF'},
+lines:LINES.map(l=>{const act=l===c,out=l.out||(lim&&(back[l.id]||'No credit'));return{...l,act,bg:act?'rgba(255,255,255,.13)':'transparent',ring:l.gone?'out':out?'limit':act?status:'ready',level:l.key?100:Math.min(l.s||0,l.w||0),
+val:l.gone?'Sign in':out?String(out):l.key?'Ready':Math.min(l.s,l.w)+'%',vc:l.gone?'#FF9A4D':act?'#FFFFFF':'#CFC7C0',aria:l.gone?'Sign in to '+l.name:out?l.name+' is out until '+out:'Use '+l.name,
+pick:()=>{if(l.gone||out)return;if(p.onPick)p.onPick(l.id);this.setState({active:l.id,auto:l.id==='main'?auto:false})}}}),
+auto,toggleAuto:()=>{this.setState({auto:!auto,active:'main'});if(!auto&&p.onPick)p.onPick('main')},swBg:auto?'#FF7A1A':'#4A4440',swPos:auto?'flex-end':'flex-start'};
+}
+}
+</script>
+</body>
+</html>

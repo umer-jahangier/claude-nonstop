@@ -20,13 +20,24 @@ function isExecutable(p) {
   }
 }
 
+// A `claude` shortcut made by claude-nonstop (shell.js), this copy's or another one's. Taking
+// it for Claude Code would start claude-nonstop again and again, each copy starting the next.
+function isOwnShim(p) {
+  if (!/\.(cmd|bat)$/i.test(p)) return false;
+  try {
+    return fs.statSync(p).size < 4096 && /claude-nonstop\.js"? run\b/.test(fs.readFileSync(p, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
 const samePath = (a, b) => (isWin ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b));
 
 function findClaude() {
   // A location given in advance only counts while Claude Code is still there: it moves when
   // you switch between the npm and native installs.
   const given = process.env.CLAUDE_NONSTOP_CLAUDE;
-  if (given && isExecutable(given)) return given;
+  if (given && isExecutable(given) && !isOwnShim(given)) return given;
   const exts = isWin ? ['.exe', '.cmd', '.bat'] : [''];
   const ownShims = path.join(paths.HOME, 'shims');
   const dirs = (process.env.PATH || process.env.Path || '').split(path.delimiter);
@@ -38,7 +49,7 @@ function findClaude() {
     if (!dir || samePath(dir, ownShims)) continue;
     for (const ext of exts) {
       const candidate = path.join(dir, `claude${ext}`);
-      if (!isExecutable(candidate)) continue;
+      if (!isExecutable(candidate) || isOwnShim(candidate)) continue;
       if (ext === '.cmd') {
         // npm's claude.cmd only forwards to the bundled claude.exe, so run that directly.
         const exe = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
@@ -216,6 +227,26 @@ async function version(bin) {
   return m ? m.slice(1).map(Number) : null;
 }
 
+// The same, remembered until the program changes, so starting a session doesn't wait for it.
+async function knownVersion(bin) {
+  const { readJson, writeJson } = require('./files');
+  const file = path.join(paths.HOME, 'claude-version.json');
+  let mark;
+  try {
+    const s = fs.statSync(bin);
+    mark = `${bin}|${s.mtimeMs}|${s.size}`;
+  } catch {
+    return null;
+  }
+  const saved = readJson(file, null);
+  if (saved && saved.mark === mark && Array.isArray(saved.version)) return saved.version;
+  const v = await version(bin);
+  try {
+    if (v) writeJson(file, { mark, version: v });
+  } catch {}
+  return v;
+}
+
 function atLeast(v, min = MIN_VERSION) {
   for (let i = 0; i < 3; i++) if (v[i] !== min[i]) return v[i] > min[i];
   return true;
@@ -249,4 +280,4 @@ function withoutRootBypass(args) {
   return ['--permission-mode', mode, ...out];
 }
 
-module.exports = { findClaude, command, runInteractive, spawnInteractive, stopInteractive, start, capture, version, atLeast, withoutRootBypass, isRoot, MIN_VERSION };
+module.exports = { findClaude, command, runInteractive, spawnInteractive, stopInteractive, start, capture, version, knownVersion, atLeast, withoutRootBypass, isRoot, MIN_VERSION };

@@ -30,12 +30,16 @@ test('says to switch the desktop app to API keys when its account hits its limit
   const a = advisor.advice(cfg());
   assert.equal(a.kind, 'to-keys');
   assert.equal(a.account, 'Main account');
-  assert.match(advisor.message(a), /Main account reached its limit.*third-party option/);
+  assert.match(advisor.message(a), /^Main account is at its limit\. .*To keep going now, pick the third-party option/);
+  const { clock } = require('../src/causes');
+  const until = Date.now() + 3600000;
+  assert.ok(advisor.message({ ...a, until }).startsWith(`Main account is at its limit until ${clock(until)}.`), 'with the time, when it is known');
 });
 
 test("says when no key can take over either, instead of sending you to keys that won't work", () => {
   setup({ main: { ok: false, reason: LIMIT }, keyUsedUp: true });
   assert.equal(advisor.advice(cfg()).kind, 'wait');
+  assert.match(advisor.message(advisor.advice(cfg())), /no API key can take over.*nothing you have to do/);
 });
 
 test('says to switch back once the account has usage again while the app is on API keys', () => {

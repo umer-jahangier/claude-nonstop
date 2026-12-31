@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notch on the desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid #FF9A4D;outline-offset:3px}
+.scene{background:#120a07 url(/_blob/eab65bf03ef862eb3dd835a45a028bf4) center/cover}
+.glass{background:rgba(10,8,7,.72);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);box-shadow:0 26px 60px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.16)}
+.wb{width:46px;display:grid;place-items:center}.wb:hover{background:rgba(255,255,255,.14)}
+.mi:hover{background:rgba(255,255,255,.14)}
+</style>
+</helmet>
+<div ref="{{ setRoot }}" class="scene" onContextMenu="{{ noMenu }}" onPointerMove="{{ track }}" onPointerLeave="{{ gone }}" style="position: relative; width: 1280px; height: 800px; overflow: hidden; color: #FFFFFF; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.4; user-select: none">
+
+<div class="glass" style="position: absolute; left: {{ wn.l }}; top: {{ wn.t }}; width: {{ wn.w }}; height: {{ wn.h }}; border-radius: {{ wn.r }}; z-index: {{ wn.z }}; overflow: hidden; transition: {{ wn.tr }}">
+<div onPointerDown="{{ winDown }}" onPointerMove="{{ winMove }}" onPointerUp="{{ winUp }}" onPointerCancel="{{ winUp }}" onDoubleClick="{{ toggleMax }}" style="height: 44px; display: flex; align-items: stretch; box-shadow: inset 0 -1px 0 rgba(255,255,255,.12); cursor: {{ wn.cur }}; touch-action: none">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2"><button onClick="{{ t.go }}" aria-pressed="{{ t.on }}" style="padding: 0 18px; font-weight: 620; color: {{ t.fg }}; background: {{ t.bg }}">{{ t.t }}</button></sc-for>
+<span style="flex: 1"></span>
+<button class="wb" aria-label="{{ fullLabel }}" onClick="{{ toggleFull }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#FFFFFF" stroke-width="1.500" aria-hidden="true"><path d="{{ fullIcon }}"></path></svg></button>
+<button class="wb" aria-label="{{ maxLabel }}" onClick="{{ toggleMax }}"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#FFFFFF" stroke-width="1.300" aria-hidden="true"><path d="{{ maxIcon }}"></path></svg></button>
+</div>
+<div style="padding: 22px 22px; display: flex; flex-direction: column; gap: 12px; font-family: 'SF Mono', Consolas, 'DejaVu Sans Mono', monospace; color: #D8D0C9">
+<sc-if value="{{ onApi }}" hint-placeholder-val="{{ true }}"><span style="color: #FFFFFF">Fix the failing router test</span><sc-for list="{{ log }}" as="row" hint-placeholder-count="2"><span style="color: {{ row.c }}">{{ row.t }}</span></sc-for></sc-if>
+<sc-if value="{{ onWeb }}" hint-placeholder-val="{{ false }}"><span style="color: #FFFFFF">Rewrite the pricing page</span><span>Edited pages/pricing.html</span><span>Finished 4 min ago</span></sc-if>
+</div>
+</div>
+
+<div class="glass" style="position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 12px"><span style="width: 26px; height: 26px; border-radius: 7px; background: rgba(255,255,255,.24)"></span><span style="width: 26px; height: 26px; border-radius: 7px; background: rgba(255,255,255,.24)"></span><span style="width: 26px; height: 26px; border-radius: 7px; background: rgba(255,255,255,.24)"></span><span style="width: 26px; height: 26px; border-radius: 7px; background: rgba(255,255,255,.24)"></span></div>
+
+<sc-if value="{{ dragging }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ zones }}" as="z" hint-placeholder-count="4"><div style="position: absolute; left: {{ z.l }}; top: {{ z.t }}; width: {{ z.w }}; height: {{ z.h }}; background: {{ z.bg }}"></div></sc-for>
+</sc-if>
+
+<div ref="{{ setBox }}" onContextMenu="{{ menu }}" style="position: absolute; left: 604px; top: 0; width: 72px; height: 28px; z-index: 5">
+<svg ref="{{ setSvg }}" width="100%" height="100%" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 0 7px {{ glow }})"><g ref="{{ setG }}"><path ref="{{ setFill }}" fill="#000000"></path></g></svg>
+<div ref="{{ setThin }}" style="position: absolute; pointer-events: none"><dc-import name="NotchClosed" status="{{ status }}" edge="{{ edge }}" size="thin" level="{{ level }}" hint-size="56px,8px"></dc-import></div>
+<div style="position: absolute; inset: 0; overflow: hidden">
+<button ref="{{ setShut }}" aria-label="Open claude-nonstop" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onClick="{{ click }}" style="position: absolute; inset: 0; width: 100%; display: block; touch-action: none; cursor: grab"><div ref="{{ setIco }}" style="position: absolute"><dc-import name="NotchClosed" status="{{ status }}" edge="{{ edge }}" size="icons" level="{{ level }}" numbers="{{ nums }}" bare="{{ yes }}" hint-size="72px,28px"></dc-import></div></button>
+<div ref="{{ setPane }}" style="position: absolute; opacity: 0; visibility: hidden">
+<dc-import name="Panel" status="{{ status }}" attach="{{ edge }}" active="{{ active }}" on-pick="{{ pick }}" bare="{{ yes }}" hint-size="372px,440px"></dc-import>
+</div>
+</div>
+</div>
+
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+<div class="glass" onMouseLeave="{{ closeMenu }}" style="z-index: 6; position: absolute; left: {{ mx }}; top: {{ my }}; width: 220px; padding: 6px; border-radius: 12px; display: flex; flex-direction: column">
+<sc-for list="{{ items }}" as="m" hint-placeholder-count="7"><button class="mi" onClick="{{ m.go }}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; margin-top: {{ m.gap }}; font-weight: 560"><span>{{ m.t }}</span><span style="color: #FF9A4D; font-weight: 640">{{ m.on }}</span></button></sc-for>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["live","thinking","working","needs","limit","idle"],"default":"live"},"app":{"editor":"enum","options":["normal","max","full"],"default":"normal"},"over":{"editor":"enum","options":["shrink","stay","hide"],"default":"shrink"},"size":{"editor":"enum","options":["icons","thin"],"default":"icons"},"edge":{"editor":"enum","options":["top","left","right","bottom"],"default":"top"},"numbers":{"editor":"boolean","default":false},"startOpen":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":800}}'>
+const STATES={
+thinking:{label:'Thinking',c:'#FF7A1A',d:'M2.500 6a2 2 0 1 0 .01 0zM8 6a2 2 0 1 0 .01 0zM13.500 6a2 2 0 1 0 .01 0z'},
+working:{label:'Working',c:'#35D07F',d:'M4 2l10 6-10 6z'},
+needs:{label:'Needs you',c:'#FFFFFF',d:'M6.500 1.500h3v8h-3zM6.500 11.500h3v3h-3z'},
+limit:{label:'Limit reached',c:'#FF4B3E',d:'M3 3h10v10H3z'},
+idle:{label:'Idle',c:'#5AA9FF',d:'M8 1.500a6.500 6.500 0 1 0 .01 0zM8 4.500a3.500 3.500 0 1 1-.01 0z'}};
+const notchPath=(L,T,e,r)=>{r=Math.min(r,T-e>0?T-e:0);const f=n=>n.toFixed(2);return'M0 0 A'+f(e)+' '+f(e)+' 0 0 1 '+f(e)+' '+f(e)+' L'+f(e)+' '+f(T-r)+' A'+f(r)+' '+f(r)+' 0 0 0 '+f(e+r)+' '+f(T)+' L'+f(L-e-r)+' '+f(T)+' A'+f(r)+' '+f(r)+' 0 0 0 '+f(L-e)+' '+f(T-r)+' L'+f(L-e)+' '+f(e)+' A'+f(e)+' '+f(e)+' 0 0 1 '+f(L)+' 0'};
+const notchTurn=(edge,T)=>({top:'matrix(1 0 0 1 0 0)',bottom:'matrix(1 0 0 -1 0 '+T+')',left:'matrix(0 1 1 0 0 0)',right:'matrix(0 1 -1 0 '+T+' 0)'})[edge];
+const W=1280,H=752;
+const STEPS=[['thinking',5],['working',5],['needs',9],['working',4],['idle',5],['thinking',3],['limit',9]];
+const LOG=[
+{t:'Reading src/router.js and test/router.test.js',c:'#FF9A4D'},
+{t:'Edited src/router.js, 12 lines changed',c:'#35D07F'},
+{t:'Allow this command? npm test',c:'#FFFFFF'},
+{t:'Running npm test',c:'#35D07F'},
+{t:'Done. 48 tests passed.',c:'#8CC4FF'},
+{t:'Planning the next change',c:'#FF9A4D'},
+{t:'Every line is out of usage. Continues at 3:50 PM.',c:'#FF8379'}];
+const PICK={main:81,studio:100,key:100};
+class Component extends DCLogic {
+constructor(p){super(p);
+this.state={step:0,left:5,edge:null,size:null,nums:null,at:.5,open:!!p.startOpen,active:'main',drag:null,menu:null,drop:false,tab:'api',mode:null,win:{x:330,y:220},grab:false};
+['Root','Box','Svg','G','Fill','Thin','Shut','Ico','Pane'].forEach(k=>{this['set'+k]=el=>{this['el'+k]=el}});
+this.noMenu=e=>e.preventDefault();
+this.track=e=>{const q=this.local(e),b=this.b,S=this.state;if(!b||S.drag||S.grab||S.menu)return;const pad=S.open?6:2,inside=q.x>=b.x-pad&&q.x<=b.x+b.w+pad&&q.y>=b.y-pad&&q.y<=b.y+b.h+pad;
+if(S.open){if(inside){clearTimeout(this.tm);this.leaving=false}else if(!this.leaving){this.leaving=true;this.tm=setTimeout(()=>{this.leaving=false;this.setState({open:false})},260)}return}
+if(!inside||this.cfg().hidden){clearTimeout(this.tm);this.rest=null;return}
+if(!this.rest||Math.hypot(q.x-this.rest.x,q.y-this.rest.y)>5){this.rest=q;clearTimeout(this.tm);this.tm=setTimeout(()=>{this.rest=null;this.setState({open:true})},320)}};
+this.gone=()=>{clearTimeout(this.tm);this.rest=null;this.leaving=false;if(this.state.open)this.tm=setTimeout(()=>this.setState({open:false}),260)};
+this.down=e=>{if(e.button)return;clearTimeout(this.tm);e.currentTarget.setPointerCapture(e.pointerId);this.from=this.local(e);this.moved=false};
+this.move=e=>{if(!this.from)return;const q=this.local(e);if(!this.moved&&Math.hypot(q.x-this.from.x,q.y-this.from.y)<6)return;this.moved=true;clearTimeout(this.tm);this.setState({drag:q,open:false,edge:this.near(q),at:this.along(q)})};
+this.up=()=>{if(this.moved)this.setState({drag:null});this.from=null};
+this.click=()=>{if(this.moved){this.moved=false;return}clearTimeout(this.tm);this.setState({open:true})};
+this.menu=e=>{e.preventDefault();e.stopPropagation();clearTimeout(this.tm);const q=this.local(e);this.setState({menu:{x:Math.min(q.x,W-240),y:Math.min(q.y,H-370)},open:false})};
+this.closeMenu=()=>this.setState({menu:null});
+this.pick=id=>this.setState({active:id});
+this.toggleMax=()=>this.setState({mode:this.mode()==='max'?'normal':'max'});
+this.toggleFull=()=>{const m=this.mode();if(m!=='full')this.was=m;this.setState({mode:m==='full'?this.was||'normal':'full',open:false})};
+this.winDown=e=>{if(e.button||e.target.closest('button')||this.mode()!=='normal')return;e.currentTarget.setPointerCapture(e.pointerId);const q=this.local(e),w=this.state.win;this.hold={dx:q.x-w.x,dy:q.y-w.y};this.setState({grab:true})};
+this.winMove=e=>{if(!this.hold)return;const q=this.local(e);this.setState({win:{x:Math.max(-420,Math.min(W-120,q.x-this.hold.dx)),y:Math.max(0,Math.min(H-44,q.y-this.hold.dy))}})};
+this.winUp=()=>{if(this.hold){this.hold=null;this.setState({grab:false})}};
+this.b=null;
+}
+mode(){return this.state.mode??this.props.app??'normal'}
+frame(){const m=this.mode(),w=this.state.win;return m==='full'?{x:0,y:0,w:W,h:800}:m==='max'?{x:0,y:0,w:W,h:H}:{x:w.x,y:w.y,w:620,h:360}}
+stat(){const sp=this.props.status??'live';return sp==='live'?STEPS[this.state.step][0]:sp}
+local(e){const r=this.elRoot.getBoundingClientRect(),k=r.width/W||1;return{x:(e.clientX-r.left)/k,y:(e.clientY-r.top)/k}}
+near(q){const d={top:q.y,bottom:H-q.y,left:q.x,right:W-q.x};return Object.keys(d).sort((a,b)=>d[a]-d[b])[0]}
+along(q){const e=this.near(q);return e==='top'||e==='bottom'?q.x/W:q.y/H}
+cfg(){const S=this.state,p=this.props,edge=S.edge??p.edge??'top',size=S.size??p.size??'icons',side=edge==='left'||edge==='right',nums=S.nums??p.numbers??false,over=p.over??'shrink';
+const ico=side?[nums?34:28,nums?94:72]:[nums?106:72,28],slim=side?[8,56]:[56,8],o=[372,440],open=S.open&&!S.drag,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const spot=(w,h,m)=>({x:edge==='left'?0:edge==='right'?W-w:cl(m-w/2,0,W-w),y:edge==='top'?0:edge==='bottom'?H-h:cl(m-h/2,0,H-h)});
+const mid0=side?cl(S.at*H,ico[1]/2,H-ico[1]/2):cl(S.at*W,ico[0]/2,W-ico[0]/2),here=spot(ico[0],ico[1],mid0),f=this.frame();
+const under=here.x<f.x+f.w&&here.x+ico[0]>f.x&&here.y<f.y+f.h&&here.y+ico[1]>f.y,full=this.mode()==='full',covered=under&&over!=='stay'&&!S.drag;
+const hidden=!open&&!S.drag&&(full||(covered&&over==='hide'&&!S.drop)),quiet=covered&&!S.drop&&!open,thin=size==='thin'||quiet||hidden;
+const [w,h]=open?o:thin?slim:ico,mid=open?(side?cl(mid0,o[1]/2,H-o[1]/2):cl(mid0,o[0]/2,W-o[0]/2)):mid0;let{x,y}=spot(w,h,mid);
+if(hidden){if(edge==='top')y=-16;if(edge==='bottom')y=H+16;if(edge==='left')x=-16;if(edge==='right')x=W+16}
+if(S.drag){x=S.drag.x-w/2;y=S.drag.y-h/2}return{edge,size,side,nums,ico,slim,o,open,covered,full,hidden,quiet,thin,x,y,w,h}}
+paint(){const g=this.cfg(),b=this.b,i=g.side?0:1,T=Math.max(1,b[g.side?'w':'h']),L=Math.max(36,b[g.side?'h':'w']),t1=g.ico[i],k=Math.max(0,Math.min(1,(T-t1)/(g.o[i]-t1))),m=Math.max(0,Math.min(1,(T-8)/(t1-8))),B=this.elBox.style;
+B.left=b.x+'px';B.top=b.y+'px';B.width=Math.max(1,b.w)+'px';B.height=Math.max(1,b.h)+'px';B.pointerEvents=g.quiet||g.hidden?'none':'auto';
+const d=notchPath(L,T,6*m,Math.min(T*.6,12+12*Math.min(1,k*2)));this.elG.setAttribute('transform',notchTurn(g.edge,T));this.elFill.setAttribute('d',d);this.elSvg.style.opacity=String(Math.min(1,m*1.6));
+const put=(el,w,h)=>{const s=el.style;s.left=(g.side?g.edge==='left'?0:b.w-w:(b.w-w)/2)+'px';s.top=(g.side?(b.h-h)/2:g.edge==='top'?0:b.h-h)+'px'};
+put(this.elIco,g.ico[0],g.ico[1]);put(this.elThin,g.slim[0],g.slim[1]);put(this.elPane,g.o[0],g.o[1]);
+const shut=Math.max(0,1-k*5),o=Math.max(0,Math.min(1,(k-.35)/.45));this.elIco.style.opacity=String(shut*Math.max(0,m*1.8-.8));this.elThin.style.opacity=String(Math.max(0,1-m*2.2));this.elThin.style.visibility=m>.5?'hidden':'visible';
+this.elShut.style.visibility=shut?'visible':'hidden';this.elPane.style.opacity=o;this.elPane.style.visibility=o?'visible':'hidden';
+this.elPane.style.transform='scale('+(.9+.1*o)+')';this.elPane.style.transformOrigin={top:'50% 0',bottom:'50% 100%',left:'0 50%',right:'100% 50%'}[g.edge]}
+wake(){if(!this.elBox)return;const g=this.cfg();if(!this.b||(this.mq&&this.mq.matches)){this.b={x:g.x,y:g.y,w:g.w,h:g.h,vx:0,vy:0,vw:0,vh:0};this.paint();return}
+if(this.busy)return;this.busy=true;this.last=performance.now();
+const run=now=>{const dt=Math.min(1/30,Math.max(1/240,(now-this.last)/1000));this.last=now;const g=this.cfg(),b=this.b,om=2*Math.PI/(g.open?.42:.36),z=g.open?.74:g.thin?1:.7;let on=0;
+if(this.state.drag){b.x=g.x;b.y=g.y;b.vx=b.vy=0}
+for(const q of['x','y','w','h']){const v='v'+q;for(let i=0;i<4;i++){b[v]+=(-om*om*(b[q]-g[q])-2*z*om*b[v])*dt/4;b[q]+=b[v]*dt/4}on=Math.max(on,Math.abs(b[q]-g[q]),Math.abs(b[v])/30)}
+if(on<.15){Object.assign(b,{x:g.x,y:g.y,w:g.w,h:g.h,vx:0,vy:0,vw:0,vh:0});this.busy=false}this.paint();if(this.busy)this.raf=requestAnimationFrame(run)};
+this.raf=requestAnimationFrame(run)}
+react(){const st=this.stat(),loud=st==='needs'||st==='limit';if(st!==this.was_){this.was_=st;clearTimeout(this.dt);if(loud){this.setState({drop:true});this.dt=setTimeout(()=>this.setState({drop:false}),5000)}else if(this.state.drop)this.setState({drop:false})}}
+componentDidMount(){this.mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+this.run=()=>{clearInterval(this.iv);if(this.mq.matches)return;this.iv=setInterval(()=>{const S=this.state;if(S.open||S.menu||S.drag||S.grab)return;const n=S.left-1;if(n>0)return this.setState({left:n});const s=(S.step+1)%STEPS.length;this.setState({step:s,left:STEPS[s][1]})},1000)};
+this.mq.addEventListener('change',this.run);this.run();this.wake();this.react()}
+componentDidUpdate(){this.wake();this.react()}
+componentWillUnmount(){clearInterval(this.iv);clearTimeout(this.tm);clearTimeout(this.dt);cancelAnimationFrame(this.raf);this.mq&&this.mq.removeEventListener('change',this.run)}
+renderVals(){
+const S=this.state,live=(this.props.status??'live')==='live',status=this.stat(),g=this.cfg(),m=this.mode(),f=this.frame(),level=PICK[S.active]??81;
+const upto=live?S.step:{thinking:0,working:1,needs:2,idle:4,limit:6}[status];
+const go=e=>()=>this.setState({edge:e,at:.5,menu:null}),z=(e,l,t,w,h)=>({l:l+'px',t:t+'px',w:w+'px',h:h+'px',bg:e===g.edge?'#FF7A1A':'rgba(255,255,255,.18)'}),on=v=>v?'On':'';
+return{setRoot:this.setRoot,setBox:this.setBox,setSvg:this.setSvg,setG:this.setG,setFill:this.setFill,setThin:this.setThin,setShut:this.setShut,setIco:this.setIco,setPane:this.setPane,
+noMenu:this.noMenu,track:this.track,gone:this.gone,down:this.down,move:this.move,up:this.up,click:this.click,menu:this.menu,closeMenu:this.closeMenu,pick:this.pick,yes:true,nums:g.nums,
+winDown:this.winDown,winMove:this.winMove,winUp:this.winUp,toggleMax:this.toggleMax,toggleFull:this.toggleFull,
+wn:{l:f.x+'px',t:f.y+'px',w:f.w+'px',h:f.h+'px',r:m==='normal'?'14px':'0px',z:m==='full'?4:1,cur:m==='normal'?(S.grab?'grabbing':'grab'):'default',tr:S.grab||(this.mq&&this.mq.matches)?'none':'left .24s ease, top .24s ease, width .24s ease, height .24s ease, border-radius .24s ease'},
+tabs:[['api','api-server'],['web','website']].map(t=>({t:t[1],on:S.tab===t[0],fg:S.tab===t[0]?'#FFFFFF':'#CFC7C0',bg:S.tab===t[0]?'rgba(255,255,255,.13)':'transparent',go:()=>this.setState({tab:t[0]})})),onApi:S.tab==='api',onWeb:S.tab==='web',
+maxLabel:m==='max'?'Restore window':'Maximize window',maxIcon:m==='max'?'M3.500 3.500V1.500h7v7h-2M1.500 3.500h7v7h-7z':'M1.500 1.500h9v9h-9z',fullLabel:m==='full'?'Leave full screen':'Full screen',fullIcon:m==='full'?'M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4':'M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9',
+status,edge:g.edge,active:S.active,level,glow:{thinking:'rgba(255,112,20,.5)',working:'rgba(40,225,110,.45)',needs:'rgba(255,255,255,.55)',limit:'rgba(255,50,34,.55)',idle:'rgba(54,132,255,.45)'}[status],log:LOG.slice(Math.max(0,upto-4),upto+1),
+dragging:!!S.drag,zones:[z('top',0,0,W,5),z('bottom',0,H-5,W,5),z('left',0,0,5,H),z('right',W-5,0,5,H)],menuOpen:!!S.menu,mx:(S.menu?S.menu.x:0)+'px',my:(S.menu?S.menu.y:0)+'px',
+items:[{t:'Icon and ring',on:on(g.size!=='thin'),go:()=>this.setState({size:'icons',menu:null})},{t:'Thin line',on:on(g.size==='thin'),go:()=>this.setState({size:'thin',menu:null})},{t:'Show numbers',on:on(g.nums),go:()=>this.setState({nums:!g.nums,menu:null})},
+{t:'Top edge',on:on(g.edge==='top'),go:go('top'),gap:'8px'},{t:'Left edge',on:on(g.edge==='left'),go:go('left')},{t:'Right edge',on:on(g.edge==='right'),go:go('right')},{t:'Bottom edge',on:on(g.edge==='bottom'),go:go('bottom')},{t:'Hide for an hour',on:'',go:this.closeMenu,gap:'8px'}].map(x=>({gap:'0px',...x}))};
+}
+}
+</script>
+</body>
+</html>

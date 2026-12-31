@@ -32,6 +32,26 @@ test("finds Claude Code on PATH but never claude-nonstop's own shim", () => {
   }
 });
 
+// Found the hard way: with another home folder, an installed shortcut looked like Claude Code and
+// kept starting itself.
+test("another copy's shortcut isn't taken for Claude Code either", { skip: process.platform !== 'win32' }, () => {
+  const other = path.join(root, 'another copy', 'shims');
+  fs.mkdirSync(other, { recursive: true });
+  const shim = path.join(other, 'claude.cmd');
+  fs.writeFileSync(shim, `@echo off\r\n"C:\\x\\node.exe" "C:\\x\\app\\bin\\claude-nonstop.js" run %*\r\n`);
+  const real = makeClaude(path.join(root, 'real bin 2'));
+  const before = process.env.PATH;
+  process.env.PATH = [other, path.dirname(real)].join(path.delimiter);
+  try {
+    assert.equal(claude.findClaude(), real);
+    process.env.CLAUDE_NONSTOP_CLAUDE = shim;
+    assert.equal(claude.findClaude(), real);
+  } finally {
+    process.env.PATH = before;
+    delete process.env.CLAUDE_NONSTOP_CLAUDE;
+  }
+});
+
 test('root launches Claude Code in a mode it allows', () => {
   const forced = claude.withoutRootBypass(['-p', 'hi']);
   const kept = claude.withoutRootBypass(['--permission-mode', 'plan', '-p']);

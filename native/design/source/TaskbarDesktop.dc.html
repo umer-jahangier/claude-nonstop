@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskbar widget on the desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid #FF9A4D;outline-offset:2px}
+.scene{background:#120a07 url(/_blob/eab65bf03ef862eb3dd835a45a028bf4) center/cover}
+.glass{background:rgba(10,8,7,.74);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.app{width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.24)}
+.tw:hover{background:rgba(255,255,255,.1)}
+.pane{animation:rise .22s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes rise{from{transform:translateY(26px) scale(.94);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pane{animation:none}}
+</style>
+</helmet>
+<div class="scene" style="position: relative; width: 1280px; height: 800px; overflow: hidden; color: #FFFFFF; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.4">
+<div class="glass" style="position: absolute; left: 150px; top: 130px; width: 620px; height: 360px; border-radius: 14px"><div style="height: 42px; display: flex; align-items: center; padding: 0 18px; font-weight: 620; box-shadow: inset 0 -1px 0 rgba(255,255,255,.12)">api-server, terminal</div><div style="padding: 20px; display: flex; flex-direction: column; gap: 12px; font-family: 'SF Mono', Consolas, 'DejaVu Sans Mono', monospace; color: #D8D0C9"><span style="color: #FFFFFF">Fix the failing router test</span><span>Reading src/router.js and test/router.test.js</span><span>Edited src/router.js, 12 lines changed</span></div></div>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><div class="pane" style="position: absolute; right: 16px; bottom: 58px; border-radius: 22px"><dc-import name="Panel" status="{{ status }}" attach="none" hint-size="372px,440px"></dc-import></div></sc-if>
+<div class="glass" style="position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 16px">
+<span></span><div style="display: flex; gap: 12px"><span class="app"></span><span class="app"></span><span class="app"></span><span class="app"></span><span class="app"></span></div>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 16px"><button aria-label="claude-nonstop widget" aria-expanded="{{ open }}" onClick="{{ toggle }}"><dc-import name="TaskbarWidget" bar="{{ true }}" status="{{ status }}" size="{{ size }}" numbers="{{ nums }}" hint-size="66px,40px"></dc-import></button><span style="font-size: 13px">2:37 PM</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["live","thinking","working","needs","limit","idle"],"default":"live"},"size":{"editor":"enum","options":["duo","all","one"],"default":"duo"},"numbers":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+constructor(p){super(p);this.state={open:true,n:1};this.toggle=()=>this.setState({open:!this.state.open})}
+componentDidMount(){this.mq=window.matchMedia('(prefers-reduced-motion: reduce)');this.run=()=>{clearInterval(this.iv);if(!this.mq.matches)this.iv=setInterval(()=>this.setState({n:(this.state.n+1)%5}),5000)};this.mq.addEventListener('change',this.run);this.run()}
+componentWillUnmount(){clearInterval(this.iv);this.mq&&this.mq.removeEventListener('change',this.run)}
+renderVals(){const s=this.props.status??'live';return{open:this.state.open,toggle:this.toggle,size:this.props.size??'duo',nums:this.props.numbers??false,status:s==='live'?['thinking','working','needs','working','idle'][this.state.n]:s}}
+}
+</script>
+</body>
+</html>

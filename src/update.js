@@ -1,7 +1,7 @@
 'use strict';
 
 // Keeps claude-nonstop current without anyone re-running the installer. The background
-// gateway checks GitHub for a newer release 10 minutes after it starts and then once a
+// gateway checks GitHub for a newer release a minute after it starts and then once a
 // day, unpacks it next to the running copy, swaps it in, and restarts on it. Only copies
 // set up by install.sh / install.ps1 update themselves; an npm install updates via npm.
 //
@@ -37,9 +37,9 @@ const releaseKeys = () => [...RELEASE_KEYS, ...(process.env.NODE_TEST_CONTEXT &&
 const signedText = (version, sha256) => `claude-nonstop ${version}\nsha256 ${sha256}\n`;
 const assetName = (version) => `claude-nonstop-${version}.tar.gz`;
 
-// True when `signature` (base64) over this version and digest was made by a release key.
-function verifySignature(version, sha256, signature) {
-  const message = Buffer.from(signedText(version, sha256));
+// True when `signature` (base64) over this text was made by a release key.
+function signedByUs(text, signature) {
+  const message = Buffer.from(text);
   let sig;
   try {
     sig = Buffer.from(String(signature).trim(), 'base64');
@@ -55,6 +55,8 @@ function verifySignature(version, sha256, signature) {
   });
 }
 
+const verifySignature = (version, sha256, signature) => signedByUs(signedText(version, sha256), signature);
+
 const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 const REPO = 'umer-jahangier/claude-nonstop';
@@ -62,7 +64,7 @@ const APP_DIR = path.join(paths.HOME, 'app');
 const APP_FILES = ['bin', 'src', 'package.json', 'README.md', 'LICENSE'];
 const releasesUrl = () => process.env.CLAUDE_NONSTOP_RELEASES_URL || `https://api.github.com/repos/${REPO}/releases/latest`;
 
-const managedInstall = () => paths.APP_SCRIPT.startsWith(APP_DIR + path.sep);
+const managedInstall = () => paths.installed();
 
 function isNewer(candidate, current) {
   const parse = (v) => String(v).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -90,7 +92,8 @@ async function latestRelease() {
     if (process.env.CLAUDE_NONSTOP_RELEASES_URL) return null;
     const viaSite = await latestFromSite();
     if (viaSite) return viaSite;
-    const err = new Error(r.status === 403 || r.status === 429 ? "GitHub isn't answering update checks from this network right now (rate limited); try again in an hour" : `couldn't reach GitHub to check for updates (${r.status ? `HTTP ${r.status}` : String(r.body || 'no answer').slice(0, 120)})`);
+    const err = new Error(r.status === 403 || r.status === 429 ? "GitHub isn't answering update checks from this network right now (rate limited); try again in an hour" : `couldn't reach GitHub to check for updates. ${r.offline ? 'Check your internet connection, then try again' : `GitHub is having problems (error ${r.status}). Try again later`}`);
+    log(`update: GitHub answered ${r.status || 'nothing'} (${String(r.body || '').slice(0, 120)})`);
     err.checkFailed = true;
     throw err;
   }
@@ -184,21 +187,28 @@ async function checkAndInstall() {
   return { updated: true, from: pkg.version, version: release.version };
 }
 
-// Runs inside the gateway. `restart` is called after an update has been swapped in.
-function schedule(restart) {
-  const run = async () => {
-    if (config.load().autoUpdate === false) return;
-    try {
-      const result = await checkAndInstall();
-      if (result.updated) restart();
-    } catch (err) {
-      log(`update check failed: ${err.message}`);
-    }
-  };
-  // A new release reaches this computer within the hour: checked a minute after the gateway
-  // starts, then hourly (one small request to GitHub, well inside its unauthenticated limit).
-  setTimeout(run, Number(process.env.CLAUDE_NONSTOP_UPDATE_DELAY_MS || 60 * 1000)).unref();
-  setInterval(run, 60 * 60 * 1000).unref();
+// Asked for in the page. The answer goes out first, then the new version starts.
+let restartWith = null;
+async function checkNow() {
+  const result = await checkAndInstall();
+  if (result.updated && restartWith) setTimeout(restartWith, 1500);
+  return { ...result, restarting: Boolean(result.updated && restartWith) };
 }
 
-module.exports = { installRelease, RELEASE_KEYS, signedText, assetName, verifySignature, isNewer, latestRelease, installTarball, checkAndInstall, schedule, managedInstall };
+// The look the gateway takes by itself: a minute after it starts, then once a day (due.js).
+async function look() {
+  if (config.load().autoUpdate === false) return;
+  try {
+    const result = await checkAndInstall();
+    if (result.updated && restartWith) return restartWith();
+    // The notch and the app window of this version, if they couldn't be fetched before.
+    await require('./native').ensure();
+  } catch (err) {
+    log(`update check failed: ${err.message}`);
+  }
+}
+
+// `restart` is called after an update has been swapped in.
+const whenUpdated = (restart) => (restartWith = restart);
+
+module.exports = { signedByUs, sha256File, installRelease, RELEASE_KEYS, signedText, assetName, verifySignature, isNewer, latestRelease, installTarball, checkAndInstall, checkNow, look, whenUpdated, managedInstall };

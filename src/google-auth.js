@@ -15,6 +15,7 @@ const os = require('os');
 const path = require('path');
 const vault = require('./vault');
 const { request } = require('./http');
+const { unreachable } = require('./link');
 const { log } = require('./files');
 
 // Antigravity's OAuth client. It ships sealed in oauth-clients.js (see sealed.js), so neither
@@ -190,15 +191,24 @@ async function tokenRequest(form) {
   try {
     j = JSON.parse(r.body);
   } catch {}
+  if (r.offline) throw unreachable(tokenUrl(), r.body);
   if (r.status !== 200 || !j || !j.access_token) {
-    const err = new Error(`Google sign-in: ${(j && (j.error_description || j.error)) || `HTTP ${r.status}`}`);
+    const err = new Error(`Google sign-in: ${(j && (j.error_description || j.error)) || `error ${r.status}`}`);
     err.code = j && j.error;
+    err.status = r.status;
     throw err;
   }
   return j;
 }
 
-async function refresh(accountId) {
+// Renewed once, however many requests ask for it at the same moment. Throws with `err.offline`
+// when Google can't be reached.
+const renewing = new Map(); // account id -> promise
+function refresh(accountId) {
+  if (!renewing.has(accountId)) renewing.set(accountId, renew(accountId).finally(() => renewing.delete(accountId)));
+  return renewing.get(accountId);
+}
+async function renew(accountId) {
   const creds = stored(accountId);
   if (!creds || !creds.refreshToken) throw new Error('no sign-in saved for this account');
   // A sign-in made with Gemini CLI's client can't be renewed with Antigravity's.
@@ -222,7 +232,8 @@ async function codeAssistCall(method, token, body, base = codeAssist()) {
   try {
     j = JSON.parse(r.body);
   } catch {}
-  if (r.status !== 200) throw new Error(`Gemini Code Assist ${method}: ${(j && j.error && j.error.message) || `HTTP ${r.status}`}`);
+  if (r.offline) throw unreachable(base, r.body);
+  if (r.status !== 200) throw Object.assign(new Error(`Gemini Code Assist ${method}: ${(j && j.error && j.error.message) || `HTTP ${r.status}`}`), { status: r.status });
   return j || {};
 }
 
@@ -566,7 +577,7 @@ async function startLogin(accountId, { timeoutMs = 15 * 60000 } = {}) {
       reply(200, page('Signed in to Gemini', 'This Google account now joins your claude-nonstop relay. You can close this tab.'));
       finish(null, creds);
     } catch (err) {
-      reply(502, page("Sign-in didn't finish", err.message));
+      reply(502, page("Sign-in didn't finish", require('./causes').plain(err, 'Google')));
       finish(err);
     }
   });
@@ -577,4 +588,8 @@ async function startLogin(accountId, { timeoutMs = 15 * 60000 } = {}) {
 
 const describe = (creds) => (!creds ? 'not signed in' : `${creds.email || 'signed in'}${creds.tier ? ` (${creds.tier})` : ''}`);
 
-module.exports = { findClient, stored, store, forget, refresh, current, setUp, quota, models, knownModels, pick, wrap, agentSystem, convoIds, agentCounts, familyOf, startLogin, describe, userAgent, codeAssist, codeAssistChat, meta, refreshVersion };
+// For memory.js: the lists of models, with those that aren't on an account's plan.
+const remember = () => [...modelCache].map(([id, v]) => [id, v.at, v.models, v.models.locked || []]);
+const recall = (m) => m.forEach(([id, at, models, locked]) => modelCache.set(id, { at, models: Object.assign(models, { locked }) }));
+
+module.exports = { remember, recall, findClient, stored, store, forget, refresh, current, setUp, quota, models, knownModels, pick, wrap, agentSystem, convoIds, agentCounts, familyOf, startLogin, describe, userAgent, codeAssist, codeAssistChat, meta, refreshVersion };

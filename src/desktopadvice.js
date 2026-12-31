@@ -33,20 +33,24 @@ function advice(cfg = config.load(), s = state.load(), now = Date.now()) {
   const check = account && s.accounts[account.id];
   if (!check) return null;
   const onKeys = Boolean(s.desktop && s.desktop.kind !== 'account' && now - s.desktop.at < ON_KEYS_MS);
-  if (!check.ok && accounts.isLimitReason(check.reason)) {
+  if (!check.ok && accounts.isLimitReason(check.reason) && !(check.until && check.until <= now)) {
     // Already on API keys: there's nothing to switch. If those run out too, the page says so.
     if (onKeys) return null;
     const keyFree = relay.keyOrder(cfg, vault.load().keys).some((k) => !state.isCoolingDown(k.id, cfg.cooldownMinutes));
-    return { kind: keyFree ? 'to-keys' : 'wait', account: account.label, reason: check.reason };
+    return { kind: keyFree ? 'to-keys' : 'wait', account: account.label, reason: check.reason, until: check.until || null };
   }
   // "Switch back" only after the account was seen at its limit: an app you simply run on
   // API keys isn't nagged about an account it never left.
   return check.ok && onKeys && s.desktopLimitedAt ? { kind: 'to-account', account: account.label } : null;
 }
 
+// What happened, whether it passes by itself, and what to do if you'd rather not wait.
 function message(a) {
-  if (a.kind === 'to-keys') return `${a.account} reached its limit. To keep going in the Claude desktop app, switch it to the third-party option (your API keys) on its sign-in screen.`;
-  if (a.kind === 'wait') return `${a.account} reached its limit, and no API key has credit that covers Claude Code. The desktop app can carry on when the limit resets.`;
+  const { clock } = require('./causes');
+  const until = a.until && a.until > Date.now() ? clock(a.until) : null;
+  const limit = `${a.account} is at its limit${until ? ` until ${until}` : ''}`;
+  if (a.kind === 'to-keys') return `${limit}. The Claude desktop app works on it again then. To keep going now, pick the third-party option (your API keys) on its sign-in screen.`;
+  if (a.kind === 'wait') return `${limit}, and no API key can take over. The Claude desktop app works on it again then, so there's nothing you have to do. To keep going now, add credit to a key or add another one.`;
   return `${a.account} has usage again. Switch the Claude desktop app back to Claude.ai to stop spending API credit.`;
 }
 
@@ -93,18 +97,32 @@ async function tick({ notifier = notify } = {}) {
   return now;
 }
 
-// Runs in the gateway: a look now and then, and right after any account check finishes.
+// Runs in the gateway. It looks when something happened that could change the advice: a check
+// or usage numbers came in, a request went out (at most once a minute then), the account's
+// limit ends. In between nothing changes, so there's nothing to look for.
 function start() {
   let running = false;
+  let lookedAt = 0;
+  let timer = null;
   const look = () => {
     if (running) return;
     running = true;
+    lookedAt = Date.now();
     tick()
       .catch((err) => log(`desktop app: advice failed: ${err.message}`))
-      .finally(() => (running = false));
+      .finally(() => {
+        running = false;
+        // One timer, for the moment the limit ends.
+        const until = (state.load().desktopAdvice || {}).until;
+        clearTimeout(timer);
+        if (until > Date.now()) timer = setTimeout(look, Math.min(until - Date.now() + 1000, 2 ** 31 - 1)).unref();
+      });
   };
-  setInterval(look, Math.min(checkEvery(), 60000)).unref();
-  events.bus.on('event', (e) => e.type === 'checks' && !e.checking && setTimeout(look, 500).unref());
+  const soon = () => setTimeout(look, 500).unref();
+  events.bus.on('event', (e) => {
+    if ((e.type === 'checks' && !e.checking) || e.type === 'usage' || e.type === 'exhausted') soon();
+    else if (e.type === 'request' && Date.now() - lookedAt > Math.min(checkEvery(), 60000)) soon();
+  });
   look();
 }
 

@@ -228,6 +228,7 @@ function writeAnswer(answer, { model = answer.model } = {}) {
 function streamReader() {
   const parse = sse.parser();
   const blocks = new Map(); // index -> type
+  let stopped = false;
   return (chunk) => {
     const out = [];
     for (const record of parse(chunk)) {
@@ -267,9 +268,16 @@ function streamReader() {
         }
         case 'message_delta': {
           if (j.usage) out.push({ type: 'usage', usage: { output: j.usage.output_tokens || 0, ...(j.usage.input_tokens ? { input: j.usage.input_tokens } : {}) } });
-          if (j.delta && j.delta.stop_reason) out.push({ type: 'stop', stopReason: j.delta.stop_reason });
+          if (j.delta && j.delta.stop_reason) {
+            stopped = true;
+            out.push({ type: 'stop', stopReason: j.delta.stop_reason });
+          }
           break;
         }
+        case 'message_stop':
+          // The end, whether or not a stop reason came before it.
+          if (!stopped) out.push({ type: 'stop', stopReason: 'end_turn' });
+          break;
         case 'error':
           out.push({ type: 'error', message: (j.error && j.error.message) || 'upstream error', code: j.error && j.error.type });
           break;
@@ -284,15 +292,12 @@ function streamReader() {
 function streamWriter({ model }) {
   let index = -1;
   let usage = ir.emptyUsage();
-  let started = false;
-  let stopSent = false;
   const open = () => {
     index += 1;
   };
   return (event) => {
     switch (event.type) {
       case 'start':
-        started = true;
         return sse.format('message_start', {
           type: 'message_start',
           message: { id: event.id || ir.newId('msg'), type: 'message', role: 'assistant', model: event.model || model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } },
@@ -320,13 +325,11 @@ function streamWriter({ model }) {
         usage = { ...usage, ...event.usage };
         return '';
       case 'stop':
-        stopSent = true;
         return sse.format('message_delta', { type: 'message_delta', delta: { stop_reason: event.stopReason || 'end_turn', stop_sequence: null }, usage: { input_tokens: usage.input, output_tokens: usage.output } }) +
           sse.format('message_stop', { type: 'message_stop' });
       case 'error':
-        if (!started) return sse.format('error', { type: 'error', error: { type: 'api_error', message: event.message } });
-        return (stopSent ? '' : sse.format('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: usage.output } })) +
-          sse.format('error', { type: 'error', error: { type: 'api_error', message: event.message } });
+        // Only the error: an end_turn before it would make a reply that broke off look finished.
+        return sse.format('error', { type: 'error', error: { type: 'api_error', message: event.message } });
       default:
         return '';
     }

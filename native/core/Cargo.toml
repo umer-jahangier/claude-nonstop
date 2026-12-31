@@ -1,0 +1,11 @@
+[package]
+name = "notch-core"
+description = "What the notch, widget and panel show, drawn into bitmaps. No system calls."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Reads the outlines of Archivo, a font with variable weight and width. Small, and nothing else in it.
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "variable-fonts", "glyph-names"] }

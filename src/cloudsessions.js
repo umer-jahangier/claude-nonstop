@@ -30,6 +30,9 @@ const { readJson, writeJson, log } = require('./files');
 
 const API = () => (process.env.CLAUDE_NONSTOP_CLOUD_API || 'https://api.anthropic.com').replace(/\/+$/, '');
 const STATE = () => path.join(paths.HOME, 'imports.json');
+// Cloud chats that were looked at and needn't come here: this computer has them already, or
+// there's nothing in them. By id, with how they stood then.
+const SEEN = () => path.join(paths.HOME, 'imports-seen.json');
 const IMPORT_ROOT = () => process.env.CLAUDE_NONSTOP_IMPORT_DIR || path.join(os.homedir(), 'Claude Imports');
 const claudeHome = () => process.env.CLAUDE_NONSTOP_TRANSCRIPTS_HOME || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const projectsDir = () => path.join(claudeHome(), 'projects');
@@ -53,7 +56,7 @@ async function connect(account) {
   try {
     org = JSON.parse(profile.body).organization.uuid;
   } catch {}
-  if (!org) throw new Error(`${account.label}: couldn't read the account's organization (HTTP ${profile.status})`);
+  if (!org) throw new Error(`${account.label}: ${require('./causes').plain(profile.offline ? { offline: true } : `HTTP ${profile.status}`, 'Anthropic')}`);
   const headers = { ...base, 'x-organization-uuid': org };
   const get = async (p) => {
     for (let attempt = 0; ; attempt++) {
@@ -63,8 +66,9 @@ async function connect(account) {
         await new Promise((done) => setTimeout(done, 1000 * 2 ** attempt));
         continue;
       }
-      if (r.status === 429) throw new Error(`${account.label}: Anthropic is turning away reads of this account's cloud sessions for now (HTTP 429). Nothing was lost; try again in a few minutes`);
-      throw new Error(`${account.label}: ${p.split('?')[0]} answered HTTP ${r.status}`);
+      if (r.status === 429) throw new Error(`${account.label}: Anthropic is turning away reads of this account's cloud sessions for now. Nothing was lost; try again in a few minutes`);
+      log(`imports: ${account.label}: ${p.split('?')[0]} answered ${r.status || r.body}`);
+      throw new Error(`${account.label}: ${require('./causes').plain(r.offline ? { offline: true } : `HTTP ${r.status}`, 'Anthropic')}`);
     }
   };
   return { get };
@@ -264,9 +268,9 @@ async function importOne(cloud, account, s) {
   }
   const events = await sessionEvents(cloud, s.id);
   const original = originalCwd(events);
-  if (!before && alreadyLocal(original, events)) return { id: s.id, title: s.title, outcome: 'already here', folder: original };
+  if (!before && alreadyLocal(original, events)) return { id: s.id, title: s.title, outcome: 'already here', folder: original, seen: s.updated_at };
   const conversation = events.filter((e) => (e.event_type === 'user' || e.event_type === 'assistant') && !(e.payload || {}).parent_tool_use_id);
-  if (!conversation.length) return { id: s.id, title: s.title, outcome: 'empty' };
+  if (!conversation.length) return { id: s.id, title: s.title, outcome: 'empty', seen: s.updated_at };
 
   const title = s.title || s.id;
   const repo = ((s.config && s.config.sources) || []).find((x) => x && x.type === 'git_repository' && x.url);
@@ -613,11 +617,20 @@ const taskRepo = (t) => {
   return /^[\w.-]+\/[\w.-]+$/.test(v) ? `https://github.com/${v}` : null;
 };
 
-async function listCodexTasks(bin, home) {
+// The same without holding up the gateway, for a list somebody is waiting to see.
+const codexCloudSoon = (bin, home, args) => new Promise((resolve, reject) => {
+  const child = require('child_process').execFile(bin, ['cloud', ...args], { encoding: 'utf8', cwd: home, env: { ...process.env, CODEX_HOME: home }, timeout: 60000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+    if (err) reject(new Error((stderr || stdout || err.message).trim().split('\n').pop()));
+    else resolve(stdout);
+  });
+  child.stdin.end();
+});
+
+async function listCodexTasks(bin, home, ask = codexCloud) {
   const tasks = [];
   let cursor = null;
   for (let page = 0; page < 500; page++) {
-    const j = JSON.parse(codexCloud(bin, home, ['list', '--json', '--limit', '20', ...(cursor ? ['--cursor', cursor] : [])]));
+    const j = JSON.parse(await ask(bin, home, ['list', '--json', '--limit', '20', ...(cursor ? ['--cursor', cursor] : [])]));
     tasks.push(...(j.tasks || []));
     if (!j.cursor || j.cursor === cursor || !(j.tasks || []).length) break;
     cursor = j.cursor;
@@ -641,7 +654,7 @@ async function importCodexAccount(account, options = {}) {
   return results;
 }
 
-async function importCodexCloudThreads(account, { onProgress = () => {} } = {}) {
+async function importCodexCloudThreads(account, { ids = null, onProgress = () => {} } = {}) {
   if (process.env.NODE_TEST_CONTEXT && !process.env.CLAUDE_NONSTOP_CODEX_CLOUD_WS) return [];
   const cc = require('./codexcloud');
   const openaiAuth = require('./openai-auth');
@@ -650,7 +663,7 @@ async function importCodexCloudThreads(account, { onProgress = () => {} } = {}) 
   const rpc = await cc.connect(creds.accessToken);
   const results = [];
   try {
-    const threads = (await cc.listThreads(rpc)).filter((t) => !t.ephemeral && !t.parentThreadId);
+    const threads = (await cc.listThreads(rpc)).filter((t) => !t.ephemeral && !t.parentThreadId && (!ids || ids.includes(t.id)));
     for (const [i, t] of threads.entries()) {
       const title = String(t.name || t.preview || t.id).split('\n')[0].slice(0, 120);
       onProgress({ index: i, total: threads.length, title });
@@ -673,7 +686,7 @@ async function importCodexCloudThread(rpc, cc, account, t, title) {
   const updated = String(t.updatedAt || '');
   if (before && before.updatedAt === updated && fs.existsSync(before.file)) return { id: t.id, title, outcome: 'up to date', file: before.file, folder: before.folder };
   const turns = await cc.threadTurns(rpc, t.id);
-  if (!turns.some((x) => (x.items || []).some((it) => it.type === 'userMessage' || it.type === 'agentMessage'))) return { id: t.id, title, outcome: 'empty' };
+  if (!turns.some((x) => (x.items || []).some((it) => it.type === 'userMessage' || it.type === 'agentMessage'))) return { id: t.id, title, outcome: 'empty', seen: updated };
   const repo = t.gitInfo && (t.gitInfo.originUrl || t.gitInfo.repositoryUrl);
   const folder = before ? before.folder : repo ? projectFolder(repo) : path.join(IMPORT_ROOT(), slug(account.label), `codex-${slug(title)}-${slug(t.id.slice(-6))}`);
   fs.mkdirSync(folder, { recursive: true });
@@ -801,6 +814,55 @@ async function importCodexTasks(account, { ids = null, onProgress = () => {} } =
   return results;
 }
 
+// An account's cloud chats that aren't on this computer yet, or went on in the cloud since.
+// Only looks: nothing is brought. For a ChatGPT account that's its Codex Cloud threads and tasks.
+async function waiting(account) {
+  const seen = readJson(SEEN(), {});
+  const name = (url) => (url ? String(url).replace(/\/+$/, '').split(/[/\\:]/).pop().replace(/\.git$/, '') : '');
+  if (!accounts.isChatgpt(account)) {
+    return (await survey(account))
+      .filter((s) => !(s.imported && s.imported.upToDate) && seen[s.id] !== s.updatedAt)
+      .map((s) => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, repo: name(s.repo && s.repo.url), again: Boolean(s.imported) }));
+  }
+  const state = readJson(STATE(), {});
+  const found = [];
+  const add = (key, id, title, updated, at, repo) => {
+    if (!(state[key] && state[key].updatedAt === updated) && seen[id] !== updated) found.push({ id, title: String(title).split('\n')[0].slice(0, 120), updatedAt: at, repo: name(repo), again: Boolean(state[key]) });
+  };
+  let trouble = null;
+  if (!process.env.NODE_TEST_CONTEXT || process.env.CLAUDE_NONSTOP_CODEX_CLOUD_WS) {
+    try {
+      const cc = require('./codexcloud');
+      const creds = await require('./openai-auth').current(account.id);
+      if (!creds) throw new Error(`${account.label}: not signed in`);
+      const rpc = await cc.connect(creds.accessToken);
+      try {
+        for (const t of await cc.listThreads(rpc)) {
+          if (!t.ephemeral && !t.parentThreadId) add(`codexcloud:${t.id}`, t.id, t.name || t.preview || t.id, String(t.updatedAt || ''), new Date((t.updatedAt || 0) * 1000).toISOString(), t.gitInfo && (t.gitInfo.originUrl || t.gitInfo.repositoryUrl));
+        }
+      } finally {
+        rpc.close();
+      }
+    } catch (err) {
+      trouble = err;
+    }
+  }
+  const bin = findCodex();
+  if (bin) {
+    const { home, done } = await codexHomeFor(account);
+    try {
+      for (const t of await listCodexTasks(bin, home, codexCloudSoon)) {
+        const id = String(pick(t, ['id', 'task_id']));
+        const updated = String(pick(t, ['updated_at', 'updatedAt', 'created_at']) || '');
+        add(`codex:${id}`, id, pick(t, ['title', 'name', 'prompt']) || id, updated, updated, taskRepo(t));
+      }
+    } finally {
+      done();
+    }
+  } else if (trouble) throw trouble;
+  return found;
+}
+
 // Every connected account whose cloud work can be brought here: Claude accounts' sessions,
 // ChatGPT accounts' Codex tasks.
 // Gemini accounts keep no cloud sessions to bring.
@@ -908,6 +970,8 @@ const importAny = async (account, options) => {
   titleFirst();
   trustImported();
   const results = await (accounts.isChatgpt(account) ? importCodexAccount(account, options) : importAccount(account, options));
+  const looked = results.filter((r) => r.seen);
+  if (looked.length) writeJson(SEEN(), { ...readJson(SEEN(), {}), ...Object.fromEntries(looked.map((r) => [r.id, r.seen])) });
   try {
     const codex = await shareWithCodex(results);
     if (codex && codex.ok) results.codex = { imported: codex.imported.length, failed: codex.failed.length };
@@ -917,4 +981,4 @@ const importAny = async (account, options) => {
   return results;
 };
 
-module.exports = { titleFirst, toCodex, shareWithCodex, openDesktopImport, trustFolder, trustImported, workRoot, repoKey, projectFolder, writeHandoff, survey, importAccount, importCodexAccount, importAny, importable, taskRepo, transcript, writtenFiles, recoveredPath, projectFolderName, originalCwd, STATE, IMPORT_ROOT };
+module.exports = { waiting, titleFirst, toCodex, shareWithCodex, openDesktopImport, trustFolder, trustImported, workRoot, repoKey, projectFolder, writeHandoff, survey, importAccount, importCodexAccount, importAny, importable, taskRepo, transcript, writtenFiles, recoveredPath, projectFolderName, originalCwd, STATE, IMPORT_ROOT };
